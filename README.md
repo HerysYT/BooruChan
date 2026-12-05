@@ -44,10 +44,17 @@ O APK de desenvolvimento usa uma assinatura de teste. Para distribuir atualizaç
 
 O projeto iOS precisa de um Mac, Xcode, workload iOS e configuração de assinatura Apple para gerar um app instalável.
 
+## Créditos
+
+- **Base do projeto** – Kinoshita Productions e colaboradores do BooruNav.NET. [Repositório original](https://github.com/KinoshitaProductions/KinoshitaProductions.BooruNav.NET)
+- **Referência de uso e desempenho** – khoadng e colaboradores do Boorusama. Consultamos o fluxo de prévias, os downloads em lote, as tags favoritas e os ajustes por perfil. [Boorusama](https://github.com/khoadng/Boorusama)
+- **Referência de configurações** – nullxception e colaboradores do BooruSphere. Consultamos o bloqueio de tags, o backup e a restauração. [BooruSphere](https://github.com/nullxception/boorusphere)
+- **Outras referências consultadas** – Bionus e colaboradores do Grabber, pelo fluxo de downloads e pelos nomes de arquivo, e weekanya e colaboradores do Booru, pelos modos de qualidade de imagem e pelo uso de dados no celular. [Grabber](https://github.com/Bionus/imgbrd-grabber) · [Booru](https://github.com/weekanya/Booru)
+
+Os ícones do seletor vêm dos próprios sites. [Safebooru](https://safebooru.org/favicon.ico) · [Gelbooru](https://gelbooru.com/favicon.ico) · [Nozomi.la](https://j.gold-usergeneratedcontent.net/favicon-32x32.png)
+
 ## Licença e distribuição
 
 O código é distribuído sob a GNU Affero General Public License versão 3, conforme [LICENSE](LICENSE). Preserve os avisos de autoria, a licença e disponibilize o código correspondente ao distribuir alterações. Os avisos das bibliotecas de vídeo ficam em [Licenses](KinoshitaProductions.BooruNav.Desktop/Licenses).
-
-Os ícones do seletor vêm dos próprios sites. [Safebooru](https://safebooru.org/favicon.ico) · [Gelbooru](https://gelbooru.com/favicon.ico) · [Nozomi.la](https://j.gold-usergeneratedcontent.net/favicon-32x32.png)
 
 Para preparar uma Release, execute o CI e a compilação Android na mesma revisão do código. Anexe o ZIP Windows e o APK aos arquivos da Release. Identifique o APK como versão de teste enquanto usar a assinatura de desenvolvimento. Guarde a chave de publicação, credenciais de boorus e favoritos fora do repositório.

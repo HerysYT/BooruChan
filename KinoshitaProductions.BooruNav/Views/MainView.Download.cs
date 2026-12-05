@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using KinoshitaProductions.BooruNav.Gallery;
 using KinoshitaProductions.BooruNav.Localization;
 using KinoshitaProductions.BooruNav.Media;
 using KinoshitaProductions.BooruNav.Nozomi;
@@ -90,6 +91,8 @@ public partial class MainView
                 path = NextAvailablePath(localFolder!, fileName);
             }
 
+            using var background = await StartBackgroundDownloadAsync(cancellation);
+            background?.Report(0, null);
             model.DownloadProgress = 0;
             model.DownloadIndeterminate = true;
             model.IsDownloading = true;
@@ -100,8 +103,13 @@ public partial class MainView
                     return;
                 model.DownloadIndeterminate = !fraction.HasValue;
                 model.DownloadProgress = fraction.GetValueOrDefault() * 100;
+                background?.Report((int)model.DownloadProgress, fraction.HasValue ? 100 : null);
             });
-            await downloader.DownloadAsync(media.MediaUrl, path, progress, cancellation.Token, overwrite: needsPicker);
+            await new DownloadRetry().ExecuteAsync(async token =>
+            {
+                await SaveMediaFileAsync(downloader, media, path, progress, token, overwrite: needsPicker).ConfigureAwait(false);
+                return true;
+            }, cancellation.Token);
             if (transferPath is not null && chosen is not null)
             {
                 // Validate the full download before opening a mobile document-provider destination.
@@ -138,6 +146,19 @@ public partial class MainView
             _downloadCancellation = null;
             model.IsDownloading = false;
         }
+    }
+
+    private static async Task<IBackgroundDownloadSession?> StartBackgroundDownloadAsync(CancellationTokenSource cancellation) =>
+        App.BackgroundDownloads is { } service ? await service.StartAsync(cancellation.Cancel, cancellation.Token) : null;
+
+    private static async Task SaveMediaFileAsync(MediaDownloader downloader, NozomiMedia media, string path,
+        IProgress<double?>? progress, CancellationToken token, bool overwrite)
+    {
+        using var cached = media.IsVideo ? null : App.Services?.GetService<ImageLoader>()?.TryOpenCachedPreview(media.MediaUrl);
+        if (cached is not null)
+            await downloader.SaveCachedAsync(cached, path, progress, token, overwrite).ConfigureAwait(false);
+        else
+            await downloader.DownloadAsync(media.MediaUrl, path, progress, token, overwrite).ConfigureAwait(false);
     }
 
     private static string NextAvailablePath(string folder, string fileName)

@@ -40,6 +40,7 @@ public partial class MainView : UserControl
         };
         DataContextChanged += (_, _) =>
         {
+            Gallery?.ClearBulkSelection();
             CancelThumbnailPrefetch();
             DismissTagSuggestions();
             if (this.IsAttachedToVisualTree())
@@ -284,7 +285,24 @@ public partial class MainView : UserControl
     private void OnTileClick(object? sender, RoutedEventArgs e)
     {
         if (ReferenceEquals(e.Source, sender) && sender is Button { DataContext: GalleryTile tile })
-            Gallery?.ShowPreview(tile.Post);
+        {
+            if (Gallery?.IsBulkSelecting == true)
+                Gallery.ToggleBulkPost(tile);
+            else
+                Gallery?.ShowPreview(tile.Post);
+        }
+    }
+
+    private void OnToggleBulkSelection(object? sender, RoutedEventArgs e)
+    {
+        Gallery?.ToggleBulkSelection();
+        BulkDownloadButton.Flyout?.Hide();
+    }
+
+    private void OnSelectAllBulkPosts(object? sender, RoutedEventArgs e)
+    {
+        Gallery?.SelectAllBulkPosts();
+        BulkDownloadButton.Flyout?.Hide();
     }
 
     private void OnPreviousPost(object? sender, RoutedEventArgs e) => MovePreview(-1);
@@ -429,7 +447,8 @@ public partial class MainView : UserControl
         ObservePagination(null);
         DismissTagSuggestions();
         CancelThumbnailPrefetch();
-        _downloadCancellation?.Cancel();
+        if (App.BackgroundDownloads is null)
+            _downloadCancellation?.Cancel();
         Gallery?.CancelPending();
         base.OnDetachedFromVisualTree(e);
     }

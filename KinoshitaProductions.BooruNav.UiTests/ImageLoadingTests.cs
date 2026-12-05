@@ -161,6 +161,36 @@ public sealed class ImageLoadingTests
     }
 
     [AvaloniaFact]
+    public async Task Reopening_last_preview_avoids_a_second_http_request()
+    {
+        using var handler = new ImageHandler((_, _, _) => Task.FromResult(ImageResponse()));
+        using var loader = new ImageLoader(new HttpClient(handler, false));
+        var other = new Uri("https://fixture.invalid/another-image.webp");
+        using var first = await loader.LoadAsync(Thumbnail, 0, 0, 1080, false, Token);
+        using var second = await loader.LoadAsync(Thumbnail, 0, 0, 720, false, Token);
+        handler.Count.ShouldBe(1);
+        ReferenceEquals(first, second).ShouldBeFalse();
+
+        using var different = await loader.LoadAsync(other, 0, 0, 1080, false, Token);
+        using var previous = await loader.LoadAsync(Thumbnail, 0, 0, 1080, false, Token);
+        handler.Count.ShouldBe(3);
+    }
+
+    [AvaloniaFact]
+    public async Task Partial_preview_is_rejected_even_when_the_image_can_be_decoded()
+    {
+        using var handler = new ImageHandler((_, _, _) =>
+        {
+            var response = ImageResponse();
+            response.StatusCode = HttpStatusCode.PartialContent;
+            return Task.FromResult(response);
+        });
+        using var loader = new ImageLoader(new HttpClient(handler, false));
+        await Should.ThrowAsync<InvalidDataException>(() => loader.LoadAsync(Thumbnail, 0, 0, 1080, false, Token));
+        handler.Count.ShouldBe(1);
+    }
+
+    [AvaloniaFact]
     public async Task Full_preview_starts_while_all_thumbnail_slots_are_occupied()
     {
         var releaseThumbnails = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

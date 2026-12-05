@@ -51,6 +51,54 @@ public sealed class MediaDownloaderTests : IDisposable
         AssertNoPartialFiles();
     }
 
+    [Fact]
+    public async Task Cached_original_is_saved_without_a_network_request_and_leaves_stream_owned_by_caller()
+    {
+        var destination = CreateOriginal();
+        using var client = Client(() => throw new InvalidOperationException("Cache hit must not contact the server."));
+        using var cached = new MemoryStream(Download, writable: false);
+        var progress = new List<double?>();
+
+        await new MediaDownloader(client).SaveCachedAsync(cached, destination,
+            new InlineProgress(progress.Add), TestContext.Current.CancellationToken);
+
+        File.ReadAllBytes(destination).ShouldBe(Download);
+        cached.CanRead.ShouldBeTrue();
+        progress.First().ShouldBe(0);
+        progress.Last().ShouldBe(1);
+        AssertNoPartialFiles();
+    }
+
+    [Fact]
+    public async Task Cancelling_cached_save_keeps_existing_destination()
+    {
+        var destination = CreateOriginal();
+        using var client = Client(() => throw new InvalidOperationException("Unexpected HTTP request."));
+        using var cached = new MemoryStream(Download, writable: false);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var progress = new InlineProgress(value => { if (value == 1) cancellation.Cancel(); });
+
+        await Should.ThrowAsync<OperationCanceledException>(() => new MediaDownloader(client)
+            .SaveCachedAsync(cached, destination, progress, cancellation.Token));
+
+        File.ReadAllBytes(destination).ShouldBe(Original);
+        AssertNoPartialFiles();
+    }
+
+    [Fact]
+    public async Task Cached_save_without_overwrite_keeps_existing_destination()
+    {
+        var destination = CreateOriginal();
+        using var client = Client(() => throw new InvalidOperationException("Unexpected HTTP request."));
+        using var cached = new MemoryStream(Download, writable: false);
+
+        await Should.ThrowAsync<IOException>(() => new MediaDownloader(client)
+            .SaveCachedAsync(cached, destination, cancellationToken: TestContext.Current.CancellationToken, overwrite: false));
+
+        File.ReadAllBytes(destination).ShouldBe(Original);
+        AssertNoPartialFiles();
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.NotFound)]
@@ -68,16 +116,17 @@ public sealed class MediaDownloaderTests : IDisposable
     }
 
     [Theory]
-    [InlineData(3)]
-    [InlineData(100)]
-    public async Task Mismatched_content_length_keeps_original(int declaredLength)
+    [InlineData(3, typeof(InvalidDataException))]
+    [InlineData(100, typeof(IncompleteDownloadException))]
+    public async Task Mismatched_content_length_keeps_original(int declaredLength, Type expectedError)
     {
         var destination = CreateOriginal();
         using var client = Client(() => Response(declaredLength));
 
-        await Should.ThrowAsync<InvalidDataException>(() => new MediaDownloader(client)
+        var error = await Record.ExceptionAsync(() => new MediaDownloader(client)
             .DownloadAsync(Source, destination, cancellationToken: TestContext.Current.CancellationToken));
 
+        error.ShouldNotBeNull().GetType().ShouldBe(expectedError);
         File.ReadAllBytes(destination).ShouldBe(Original);
         AssertNoPartialFiles();
     }
@@ -90,7 +139,7 @@ public sealed class MediaDownloaderTests : IDisposable
         {
             Content = new ByteArrayContent([])
         });
-        await Should.ThrowAsync<InvalidDataException>(() => new MediaDownloader(client)
+        await Should.ThrowAsync<IncompleteDownloadException>(() => new MediaDownloader(client)
             .DownloadAsync(Source, destination, cancellationToken: TestContext.Current.CancellationToken));
         File.ReadAllBytes(destination).ShouldBe(Original);
         AssertNoPartialFiles();
@@ -152,9 +201,42 @@ public sealed class MediaDownloaderTests : IDisposable
             return response;
         });
 
-        await Should.ThrowAsync<InvalidDataException>(() => new MediaDownloader(client)
+        await Should.ThrowAsync<IncompleteDownloadException>(() => new MediaDownloader(client)
             .DownloadAsync(Source, destination, cancellationToken: TestContext.Current.CancellationToken));
 
+        File.ReadAllBytes(destination).ShouldBe(Original);
+        AssertNoPartialFiles();
+    }
+
+    [Fact]
+    public async Task Http_throttle_preserves_server_retry_delay()
+    {
+        var destination = CreateOriginal();
+        using var client = Client(() =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(9));
+            return response;
+        });
+
+        var error = await Should.ThrowAsync<DownloadHttpException>(() => new MediaDownloader(client)
+            .DownloadAsync(Source, destination, cancellationToken: TestContext.Current.CancellationToken));
+        error.RetryAfter.ShouldBe(TimeSpan.FromSeconds(9));
+        error.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        File.ReadAllBytes(destination).ShouldBe(Original);
+        AssertNoPartialFiles();
+    }
+
+    [Fact]
+    public async Task Successful_http_error_page_is_not_saved_as_media()
+    {
+        var destination = CreateOriginal();
+        using var client = Client(() => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<html>Service error</html>", System.Text.Encoding.UTF8, "text/html")
+        });
+        await Should.ThrowAsync<InvalidDataException>(() => new MediaDownloader(client)
+            .DownloadAsync(Source, destination, cancellationToken: TestContext.Current.CancellationToken));
         File.ReadAllBytes(destination).ShouldBe(Original);
         AssertNoPartialFiles();
     }

@@ -14,6 +14,7 @@ public sealed class ImageLoader(HttpClient client) : IDisposable
 {
     private const int CacheLimit = 12 * 1024 * 1024;
     private const int ThumbnailLimit = 2 * 1024 * 1024;
+    private const int PreviewCacheLimit = 8 * 1024 * 1024;
     private readonly object _sync = new();
     private readonly SemaphoreSlim _thumbnailSlots = new(6);
     private readonly SemaphoreSlim _previewSlots = new(2);
@@ -23,6 +24,7 @@ public sealed class ImageLoader(HttpClient client) : IDisposable
     private readonly Dictionary<(Uri Url, bool Thumbnail), Download> _downloads = new();
     private readonly Dictionary<Uri, LinkedListNode<(Uri Url, byte[] Data)>> _cached = new();
     private readonly LinkedList<(Uri Url, byte[] Data)> _recent = new();
+    private (Uri Url, byte[] Data)? _lastPreview;
     private int _cacheSize;
     private bool _disposed;
 
@@ -30,8 +32,25 @@ public sealed class ImageLoader(HttpClient client) : IDisposable
         bool thumbnail, CancellationToken cancellationToken)
     {
         byte[] data = await GetBytesAsync(url, thumbnail, cancellationToken).ConfigureAwait(false);
-        return await DecodeCachedAsync(url, data, thumbnail ? 0 : width, thumbnail ? 0 : height,
+        var bitmap = await DecodeCachedAsync(url, data, thumbnail ? 0 : width, thumbnail ? 0 : height,
             decodeSize, cancellationToken).ConfigureAwait(false);
+        if (!thumbnail && data.Length <= PreviewCacheLimit)
+        {
+            lock (_sync)
+            {
+                if (!_disposed)
+                    _lastPreview = (url, data);
+            }
+        }
+        return bitmap;
+    }
+
+    internal Stream? TryOpenCachedPreview(Uri url)
+    {
+        lock (_sync)
+            return _lastPreview is { } preview && preview.Url == url
+                ? new MemoryStream(preview.Data, writable: false)
+                : null;
     }
 
     public async Task<Bitmap?> LoadCachedThumbnailAsync(Uri url, CancellationToken cancellationToken)
@@ -71,6 +90,8 @@ public sealed class ImageLoader(HttpClient client) : IDisposable
         lock (_sync)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
+            if (!thumbnail && _lastPreview is { } preview && preview.Url == url)
+                return preview.Data;
             if (TryGet(url) is { } cached)
                 return cached;
             if (!_downloads.TryGetValue(key, out download!))
@@ -211,6 +232,8 @@ public sealed class ImageLoader(HttpClient client) : IDisposable
                     }
                 }
                 response.EnsureSuccessStatusCode();
+                if (response.StatusCode == HttpStatusCode.PartialContent || response.Content.Headers.ContentRange is not null)
+                    throw new InvalidDataException("Image request received only part of the file.");
                 return await ReadImageAsync(response.Content, limit, token).ConfigureAwait(false);
             }
             catch (HttpRequestException error) when (attempt < 2 && error.StatusCode is null)
@@ -287,6 +310,7 @@ public sealed class ImageLoader(HttpClient client) : IDisposable
             _disposed = true;
             _cached.Clear();
             _recent.Clear();
+            _lastPreview = null;
             _cacheSize = 0;
         }
         _shutdown.Cancel();

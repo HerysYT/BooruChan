@@ -31,6 +31,10 @@
             <Setter Property="BorderBrush" Value="#D7A2F3"/>
             <Setter Property="BorderThickness" Value="2"/>
         </Style>
+        <Style Selector="Button.tile.bulk-selected /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="#F5C761"/>
+            <Setter Property="BorderThickness" Value="3"/>
+        </Style>
         <Style Selector="Button.gallery-action">
             <Setter Property="MinHeight" Value="36"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -116,6 +120,45 @@
                             <PathIcon Width="15" Height="15" Data="M12,2 L15,8.4 L22,9.4 L17,14.3 L18.2,21.1 L12,17.8 L5.8,21.1 L7,14.3 L2,9.4 L9,8.4 Z"/>
                             <TextBlock Text="{i18n:Translate Library_Favorites}"/>
                         </StackPanel>
+                    </Button>
+                    <Button x:Name="BulkDownloadButton" Classes="gallery-action nav" Classes.current="{Binding IsBulkSelecting}" Padding="10,5"
+                            AutomationProperties.Name="{i18n:Translate Bulk_Title}">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <PathIcon Width="16" Height="16" Data="M3,2 H13 V5 H3 Z M3,7 H13 V10 H3 Z M14,8 H18 V15 H22 L16,21 L10,15 H14 Z"/>
+                            <TextBlock Text="{i18n:Translate Bulk_Title}"/>
+                            <TextBlock Text="{Binding BulkSelectedCount}" IsVisible="{Binding HasBulkSelection}"/>
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel Spacing="9" Width="260">
+                                    <TextBlock Text="{Binding ActiveSite.Name}" FontWeight="SemiBold"/>
+                                    <Button x:Name="BulkSelectButton" Click="OnToggleBulkSelection" HorizontalAlignment="Stretch">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <TextBlock Text="{i18n:Translate Bulk_Select}" IsVisible="{Binding !IsBulkSelecting}"/>
+                                            <TextBlock Text="{i18n:Translate Bulk_EndSelection}" IsVisible="{Binding IsBulkSelecting}"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Click="OnSelectAllBulkPosts" Content="{i18n:Translate Bulk_SelectLoaded}" HorizontalAlignment="Stretch"/>
+                                    <Button x:Name="BulkSaveSelectedButton" Click="OnDownloadBulkSelected"
+                                            IsEnabled="{Binding HasBulkSelection}" HorizontalAlignment="Stretch">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <TextBlock Text="{i18n:Translate Bulk_DownloadSelected}"/>
+                                            <TextBlock Text="{Binding BulkSelectedCount}"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <StackPanel Spacing="9" IsVisible="{Binding !IsFavoritesView}">
+                                        <Separator/>
+                                        <TextBlock Text="{i18n:Translate Bulk_Tags}"/>
+                                        <TextBox x:Name="BulkQueryInput" Text="{Binding Query, Mode=OneWay}"
+                                                 PlaceholderText="landscape round_glasses" AutomationProperties.Name="{i18n:Translate Bulk_Tags}"/>
+                                        <TextBlock Text="{i18n:Translate Bulk_QueryHint}" TextWrapping="Wrap" FontSize="12" Foreground="#D7C5E3"/>
+                                        <Button x:Name="BulkSaveTagsButton" Click="OnDownloadBulkTags"
+                                                CommandParameter="{Binding #BulkQueryInput.Text}" IsEnabled="{Binding !IsDownloading}"
+                                                Content="{i18n:Translate Bulk_DownloadTags}" HorizontalAlignment="Stretch"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
                     </Button>
                 </WrapPanel>
                 <Grid x:Name="SourceBar" Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="8" RowSpacing="6">
@@ -233,11 +276,17 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="gallery:GalleryTile">
-                                        <Button Classes="tile" Classes.selected="{Binding IsSelected}"
+                                        <Button Classes="tile" Classes.selected="{Binding IsSelected}" Classes.bulk-selected="{Binding IsBulkSelected}"
                                                 Click="OnTileClick" AutomationProperties.Name="{i18n:Translate Gallery_OpenPreview}">
                                             <Grid ClipToBounds="True">
                                                 <controls:RemoteImage Request="{Binding Image}" DecodeSize="360"
                                                                       IsThumbnail="True" Stretch="UniformToFill"/>
+                                                <Border IsVisible="{Binding IsBulkSelected}" IsHitTestVisible="False"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7"
+                                                        Background="#F5C761" CornerRadius="12" Padding="5,1">
+                                                    <TextBlock Text="✓" Foreground="#15161D" FontWeight="Bold"
+                                                               AutomationProperties.Name="{i18n:Translate Bulk_Selected}"/>
+                                                </Border>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                             Background="#E6282637" Margin="5" Spacing="2">
                                                     <TextBlock Text="{i18n:Translate Gallery_Video}" FontSize="12"

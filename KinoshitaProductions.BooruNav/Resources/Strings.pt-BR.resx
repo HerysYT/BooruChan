@@ -140,4 +140,23 @@
   <data name="Library_ExportFavoritesFailed" xml:space="preserve"><value>Não foi possível exportar os favoritos.</value></data>
   <data name="Library_ExportFavoritesInternalPath" xml:space="preserve"><value>Escolha outro destino para exportar. Este arquivo faz parte do armazenamento de favoritos do app.</value></data>
   <data name="Gallery_ContinueSearch" xml:space="preserve"><value>Continuar busca</value></data>
+  <data name="Bulk_Title" xml:space="preserve"><value>Download em lote</value></data>
+  <data name="Bulk_Select" xml:space="preserve"><value>Selecionar posts</value></data>
+  <data name="Bulk_EndSelection" xml:space="preserve"><value>Concluir seleção</value></data>
+  <data name="Bulk_SelectLoaded" xml:space="preserve"><value>Selecionar posts carregados</value></data>
+  <data name="Bulk_DownloadSelected" xml:space="preserve"><value>Baixar selecionados</value></data>
+  <data name="Bulk_Tags" xml:space="preserve"><value>Tags deste lote</value></data>
+  <data name="Bulk_QueryHint" xml:space="preserve"><value>Separe tags com espaços. Use sublinhado nas tags compostas. O lote usa o site e as classificações atuais.</value></data>
+  <data name="Bulk_DownloadTags" xml:space="preserve"><value>Baixar tudo das tags</value></data>
+  <data name="Bulk_Selected" xml:space="preserve"><value>Selecionado para baixar</value></data>
+  <data name="Bulk_ChooseFolder" xml:space="preserve"><value>Escolher pasta para o lote</value></data>
+  <data name="Bulk_TagsRequired" xml:space="preserve"><value>Digite pelo menos uma tag para baixar os resultados.</value></data>
+  <data name="Bulk_Starting" xml:space="preserve"><value>Iniciando download em lote…</value></data>
+  <data name="Bulk_Summary" xml:space="preserve"><value>{0} baixados · {1} já existentes · {2} falharam</value></data>
+  <data name="Bulk_Canceled" xml:space="preserve"><value>Lote cancelado. {0}</value></data>
+  <data name="Bulk_Interrupted" xml:space="preserve"><value>O site ou a pasta interrompeu o lote. {0}</value></data>
+  <data name="Bulk_RateLimited" xml:space="preserve"><value>O site limitou os downloads. Tente novamente mais tarde. {0}</value></data>
+  <data name="Bulk_Credentials" xml:space="preserve"><value>Configure as credenciais da API de {0} para continuar. {1}</value></data>
+  <data name="Bulk_PickUnavailable" xml:space="preserve"><value>Este dispositivo não permite escolher uma pasta para o lote.</value></data>
+  <data name="Bulk_NoRatings" xml:space="preserve"><value>Marque pelo menos uma classificação antes de baixar.</value></data>
 </root>

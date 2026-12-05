@@ -26,6 +26,8 @@ public partial class App : Application
     /// </summary>
     public static IServiceProvider Services { get; private set; } = default!;
 
+    public static IBackgroundDownloadService? BackgroundDownloads { get; set; }
+
     /// <summary>
     /// Whether the runtime device-switcher overlay is shown. A plain switch for now — replace this
     /// with a persisted user setting when one exists.

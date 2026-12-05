@@ -220,4 +220,23 @@
   <data name="Library_ExportFavoritesFailed" xml:space="preserve"><value>Could not export favorites.</value></data>
   <data name="Library_ExportFavoritesInternalPath" xml:space="preserve"><value>Choose another location to export. This file belongs to the app's favorites storage.</value></data>
   <data name="Gallery_ContinueSearch" xml:space="preserve"><value>Continue searching</value></data>
+  <data name="Bulk_Title" xml:space="preserve"><value>Bulk download</value></data>
+  <data name="Bulk_Select" xml:space="preserve"><value>Select posts</value></data>
+  <data name="Bulk_EndSelection" xml:space="preserve"><value>Finish selecting</value></data>
+  <data name="Bulk_SelectLoaded" xml:space="preserve"><value>Select loaded posts</value></data>
+  <data name="Bulk_DownloadSelected" xml:space="preserve"><value>Download selected</value></data>
+  <data name="Bulk_Tags" xml:space="preserve"><value>Tags for this batch</value></data>
+  <data name="Bulk_QueryHint" xml:space="preserve"><value>Separate tags with spaces. Use underscores inside compound tags. The current site and rating filters apply.</value></data>
+  <data name="Bulk_DownloadTags" xml:space="preserve"><value>Download all matching posts</value></data>
+  <data name="Bulk_Selected" xml:space="preserve"><value>Selected for download</value></data>
+  <data name="Bulk_ChooseFolder" xml:space="preserve"><value>Choose a folder for this batch</value></data>
+  <data name="Bulk_TagsRequired" xml:space="preserve"><value>Enter at least one tag to download results.</value></data>
+  <data name="Bulk_Starting" xml:space="preserve"><value>Starting bulk download…</value></data>
+  <data name="Bulk_Summary" xml:space="preserve"><value>{0} downloaded · {1} already present · {2} failed</value></data>
+  <data name="Bulk_Canceled" xml:space="preserve"><value>Batch canceled. {0}</value></data>
+  <data name="Bulk_Interrupted" xml:space="preserve"><value>The site or folder interrupted the batch. {0}</value></data>
+  <data name="Bulk_RateLimited" xml:space="preserve"><value>The site limited downloads. Try again later. {0}</value></data>
+  <data name="Bulk_Credentials" xml:space="preserve"><value>Configure API credentials for {0} to continue. {1}</value></data>
+  <data name="Bulk_PickUnavailable" xml:space="preserve"><value>This device cannot choose a folder for the batch.</value></data>
+  <data name="Bulk_NoRatings" xml:space="preserve"><value>Select at least one rating before downloading.</value></data>
 </root>

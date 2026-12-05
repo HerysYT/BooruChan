@@ -83,6 +83,7 @@ public partial class MainViewModel : ViewModelBase
 
     public async Task SearchAsync()
     {
+        ClearBulkSelection();
         CancelPending();
         _activeQuery = Query?.Trim() ?? "";
         _nextOffset = 0;

@@ -15,6 +15,10 @@ A galeria abre no Safebooru na primeira execução. Use o seletor para trocar de
 
 Use **Classificação** para marcar as categorias visíveis e **Configurar** para editar o perfil do site. No Gelbooru, informe o ID e a chave da API da sua própria conta. Em **Favoritos**, use **Exportar** e **Importar** para transferir a coleção em JSON.
 
+Em **Download em lote**, selecione posts da galeria ou use **Baixar tudo das tags**. Digite uma ou mais tags, como `landscape round_glasses`, e escolha uma pasta. O app percorre as páginas disponíveis no booru selecionado com os filtros ativos e salva as mídias originais. Repita o lote na mesma pasta para pular os arquivos já salvos.
+
+Quedas de conexão e respostas temporárias do servidor são tentadas novamente. No Android, downloads iniciados no app continuam com outra tela aberta ou com a tela bloqueada. Autorize notificações para acompanhar e cancelar a transferência pela área de notificações. Se o sistema encerrar o app, você pode repetir o lote na mesma pasta.
+
 No Windows, **Ctrl+S** baixa a mídia, **Ctrl+Shift+S** abre Salvar como e **Ctrl+D** alterna o favorito. **Alt+←/→** navega pela prévia. O perfil é guardado em `%LOCALAPPDATA%\BooruNav`.
 
 ## Compilar e verificar

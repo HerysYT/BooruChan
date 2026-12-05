@@ -10,6 +10,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using KinoshitaProductions.BooruNav.Media;
 using System.Xml;
 using System.Xml.Linq;
 using KinoshitaProductions.BooruNav.Nozomi;
@@ -105,8 +106,11 @@ public sealed class RemoteBooruClient(HttpClient client)
         if ((int)response.StatusCode is >= 300 and < 400)
             throw new InvalidDataException("O site redirecionou a API. Atualize o cadastro com a URL HTTPS oficial de destino.");
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"A API respondeu com HTTP {(int)response.StatusCode}. Tente novamente mais tarde.",
-                null, response.StatusCode);
+        {
+            var retryAfter = response.Headers.RetryAfter;
+            throw new DownloadHttpException($"A API respondeu com HTTP {(int)response.StatusCode}. Tente novamente mais tarde.",
+                response.StatusCode, retryAfter?.Delta ?? retryAfter?.Date - DateTimeOffset.UtcNow);
+        }
         byte[] bytes = await ReadPayloadAsync(response.Content, deadline.Token).ConfigureAwait(false);
         string text = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
         if (text.Length == 0)

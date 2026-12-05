@@ -10,6 +10,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using KinoshitaProductions.BooruNav.Media;
 
 namespace KinoshitaProductions.BooruNav.Nozomi;
 
@@ -37,8 +38,14 @@ public sealed class NozomiClient : IDisposable
         }) { Timeout = TimeSpan.FromSeconds(45) };
     }
 
-    public async Task<NozomiPage> SearchAsync(string query, int offset = 0, int pageSize = 48,
-        CancellationToken cancellationToken = default)
+    public Task<NozomiPage> SearchAsync(string query, int offset = 0, int pageSize = 48,
+        CancellationToken cancellationToken = default) => SearchAsync(query, offset, pageSize, true, cancellationToken);
+
+    internal Task<NozomiPage> SearchForDownloadAsync(string query, int offset, int pageSize, CancellationToken token) =>
+        SearchAsync(query, offset, pageSize, false, token);
+
+    private async Task<NozomiPage> SearchAsync(string query, int offset, int pageSize, bool retryRequests,
+        CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         if (pageSize is < 1 or > 128)
@@ -60,7 +67,7 @@ public sealed class NozomiClient : IDisposable
                 foreach (string term in filterTerms)
                 {
                     bool exclude = term.StartsWith('-');
-                    uint[] ids = await ReadFilterIndexAsync(exclude ? term[1..] : term, cancellationToken)
+                    uint[] ids = await ReadFilterIndexAsync(exclude ? term[1..] : term, retryRequests, cancellationToken)
                         .ConfigureAwait(false);
                     if (_filters.Sum(filter => (long)filter.Ids.Length) + ids.Length > MaximumIndexBytes / 2)
                         throw new InvalidDataException("As tags desta busca têm índices muito grandes. Refine a busca.");
@@ -78,7 +85,7 @@ public sealed class NozomiClient : IDisposable
             for (int batch = 0; batch < 64 && posts.Count < pageSize && hasMore; batch++)
             {
                 int requested = pageSize - posts.Count;
-                var index = await ReadIndexRangeAsync(primary, cursor, requested, cancellationToken)
+                var index = await ReadIndexRangeAsync(primary, cursor, requested, retryRequests, cancellationToken)
                     .ConfigureAwait(false);
                 totalCount = index.TotalCount;
                 cursor += index.Ids.Length;
@@ -88,7 +95,7 @@ public sealed class NozomiClient : IDisposable
                 var loaded = new NozomiPost?[matchingIds.Length];
                 await Parallel.ForEachAsync(Enumerable.Range(0, matchingIds.Length),
                     new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = cancellationToken },
-                    async (i, token) => loaded[i] = await ReadPostAsync(matchingIds[i], token).ConfigureAwait(false))
+                    async (i, token) => loaded[i] = await ReadPostAsync(matchingIds[i], retryRequests, token).ConfigureAwait(false))
                     .ConfigureAwait(false);
                 posts.AddRange(loaded.OfType<NozomiPost>());
                 cancellationToken.ThrowIfCancellationRequested();
@@ -113,29 +120,29 @@ public sealed class NozomiClient : IDisposable
     private static string IndexUrl(string term) => DataHost + (term.Length == 0
         ? "index.nozomi" : "nozomi/" + Uri.EscapeDataString(term) + ".nozomi");
 
-    private async Task<uint[]> ReadFilterIndexAsync(string term, CancellationToken token)
+    private async Task<uint[]> ReadFilterIndexAsync(string term, bool retryRequests, CancellationToken token)
     {
         using var request = CreateRequest(IndexUrl(term));
-        using var response = await SendAsync(request, token).ConfigureAwait(false);
+        using var response = await SendAsync(request, retryRequests, token).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)
             return [];
-        response.EnsureSuccessStatusCode();
+        EnsureSuccess(response);
         byte[] bytes = await ReadBoundedAsync(response.Content, MaximumIndexBytes, token).ConfigureAwait(false);
         return DecodeIds(bytes);
     }
 
     private async Task<(uint[] Ids, int? TotalCount, bool HasMore)> ReadIndexRangeAsync(
-        string term, int offset, int count, CancellationToken token)
+        string term, int offset, int count, bool retryRequests, CancellationToken token)
     {
         long start = (long)offset * 4;
         using var request = CreateRequest(IndexUrl(term));
         request.Headers.Range = new RangeHeaderValue(start, start + count * 4 - 1);
         // The CDN compresses full responses when gzip is offered, defeating byte-range pagination.
         request.Headers.AcceptEncoding.ParseAdd("identity");
-        using var response = await SendAsync(request, token).ConfigureAwait(false);
+        using var response = await SendAsync(request, retryRequests, token).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.RequestedRangeNotSatisfiable)
             return ([], null, false);
-        response.EnsureSuccessStatusCode();
+        EnsureSuccess(response);
         if (response.StatusCode == HttpStatusCode.PartialContent)
         {
             var range = response.Content.Headers.ContentRange;
@@ -185,14 +192,14 @@ public sealed class NozomiClient : IDisposable
         return (page, total, received > count * 4);
     }
 
-    private async Task<NozomiPost?> ReadPostAsync(uint id, CancellationToken token)
+    private async Task<NozomiPost?> ReadPostAsync(uint id, bool retryRequests, CancellationToken token)
     {
         string key = id.ToString(CultureInfo.InvariantCulture);
         using var request = CreateRequest(DataHost + "post/" + ShardedPath(key) + ".json");
-        using var response = await SendAsync(request, token).ConfigureAwait(false);
+        using var response = await SendAsync(request, retryRequests, token).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
             return null;
-        response.EnsureSuccessStatusCode();
+        EnsureSuccess(response);
         byte[] bytes = await ReadBoundedAsync(response.Content, MaximumMetadataBytes, token).ConfigureAwait(false);
         using var json = JsonDocument.Parse(bytes);
         var root = json.RootElement;
@@ -262,7 +269,16 @@ public sealed class NozomiClient : IDisposable
         return request;
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage template, CancellationToken token)
+    private static void EnsureSuccess(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
+            return;
+        var retryAfter = response.Headers.RetryAfter;
+        throw new DownloadHttpException($"O Nozomi respondeu com HTTP {(int)response.StatusCode}.",
+            response.StatusCode, retryAfter?.Delta ?? retryAfter?.Date - DateTimeOffset.UtcNow);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage template, bool retryRequests, CancellationToken token)
     {
         for (int attempt = 0; ; attempt++)
         {
@@ -274,7 +290,7 @@ public sealed class NozomiClient : IDisposable
             {
                 var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token)
                     .ConfigureAwait(false);
-                if (attempt >= 2 || response.StatusCode is not (HttpStatusCode.RequestTimeout or
+                if (!retryRequests || attempt >= 2 || response.StatusCode is not (HttpStatusCode.RequestTimeout or
                     HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout))
                     return response;
                 var retryAfter = response.Headers.RetryAfter;
@@ -284,7 +300,7 @@ public sealed class NozomiClient : IDisposable
                 response.Dispose();
                 await Task.Delay(delay < TimeSpan.Zero ? TimeSpan.Zero : delay, token).ConfigureAwait(false);
             }
-            catch (HttpRequestException) when (attempt < 2)
+            catch (HttpRequestException) when (retryRequests && attempt < 2 && !token.IsCancellationRequested)
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(300 * (attempt + 1)), token).ConfigureAwait(false);
             }

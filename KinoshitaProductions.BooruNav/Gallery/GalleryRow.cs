@@ -18,4 +18,5 @@ public sealed partial class GalleryTile(NozomiPost post) : ObservableObject
 
     [ObservableProperty] private bool _isFavorite;
     [ObservableProperty] private bool _isSelected;
+    [ObservableProperty] private bool _isBulkSelected;
 }

@@ -40,6 +40,7 @@ public partial class MainViewModel
 
     partial void OnIsFavoritesViewChanged(bool value)
     {
+        ClearBulkSelection();
         OnPropertyChanged(nameof(CanShowMore));
         OnPropertyChanged(nameof(ShowGalleryProgress));
     }

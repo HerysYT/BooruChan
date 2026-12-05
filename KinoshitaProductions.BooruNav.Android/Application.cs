@@ -14,6 +14,7 @@ namespace KinoshitaProductions.BooruNav.Android
 
         protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
         {
+            App.BackgroundDownloads = new AndroidBackgroundDownloadService();
             return base.CustomizeAppBuilder(builder)
             .WithInterFont();
         }

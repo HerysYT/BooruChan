@@ -119,23 +119,30 @@ public sealed class RemoteImage : Panel
         bool usingFallback = false;
         try
         {
-            if (!IsThumbnail && request.Fallback is { } preview && preview != request.Url)
+            var pending = loader.LoadAsync(request.Url, request.Width, request.Height, DecodeSize, IsThumbnail, token);
+            if (!IsThumbnail && !pending.IsCompletedSuccessfully && request.Fallback is { } preview && preview != request.Url)
             {
                 try
                 {
                     if (await loader.LoadCachedThumbnailAsync(preview, token) is { } placeholder)
-                        Display(placeholder, load, token);
+                    {
+                        if (pending.IsCompletedSuccessfully)
+                            placeholder.Dispose();
+                        else
+                            Display(placeholder, load, token);
+                    }
                 }
-                catch (Exception error) when (!token.IsCancellationRequested)
+                catch (Exception error)
                 {
-                    Trace.TraceWarning("Unable to decode cached preview: {0}", error.Message);
+                    if (!token.IsCancellationRequested)
+                        Trace.TraceWarning("Unable to decode cached preview: {0}", error.Message);
                 }
             }
 
             Bitmap bitmap;
             try
             {
-                bitmap = await loader.LoadAsync(request.Url, request.Width, request.Height, DecodeSize, IsThumbnail, token);
+                bitmap = await pending;
             }
             catch (Exception) when (!token.IsCancellationRequested && request.Fallback is { } fallback && fallback != request.Url)
             {

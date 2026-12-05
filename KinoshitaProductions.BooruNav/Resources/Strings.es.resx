@@ -220,4 +220,23 @@
   <data name="Library_ExportFavoritesFailed" xml:space="preserve"><value>No se pudieron exportar los favoritos.</value></data>
   <data name="Library_ExportFavoritesInternalPath" xml:space="preserve"><value>Elige otro destino para exportar. Este archivo forma parte del almacenamiento de favoritos de la app.</value></data>
   <data name="Gallery_ContinueSearch" xml:space="preserve"><value>Continuar búsqueda</value></data>
+  <data name="Bulk_Title" xml:space="preserve"><value>Descarga en lote</value></data>
+  <data name="Bulk_Select" xml:space="preserve"><value>Seleccionar publicaciones</value></data>
+  <data name="Bulk_EndSelection" xml:space="preserve"><value>Terminar selección</value></data>
+  <data name="Bulk_SelectLoaded" xml:space="preserve"><value>Seleccionar publicaciones cargadas</value></data>
+  <data name="Bulk_DownloadSelected" xml:space="preserve"><value>Descargar seleccionados</value></data>
+  <data name="Bulk_Tags" xml:space="preserve"><value>Etiquetas de este lote</value></data>
+  <data name="Bulk_QueryHint" xml:space="preserve"><value>Separa etiquetas con espacios. Usa guiones bajos dentro de etiquetas compuestas. Se aplican el sitio y las clasificaciones actuales.</value></data>
+  <data name="Bulk_DownloadTags" xml:space="preserve"><value>Descargar todos los resultados</value></data>
+  <data name="Bulk_Selected" xml:space="preserve"><value>Seleccionado para descargar</value></data>
+  <data name="Bulk_ChooseFolder" xml:space="preserve"><value>Elegir carpeta para el lote</value></data>
+  <data name="Bulk_TagsRequired" xml:space="preserve"><value>Escribe al menos una etiqueta para descargar resultados.</value></data>
+  <data name="Bulk_Starting" xml:space="preserve"><value>Iniciando descarga en lote…</value></data>
+  <data name="Bulk_Summary" xml:space="preserve"><value>{0} descargados · {1} ya existentes · {2} fallidos</value></data>
+  <data name="Bulk_Canceled" xml:space="preserve"><value>Lote cancelado. {0}</value></data>
+  <data name="Bulk_Interrupted" xml:space="preserve"><value>El sitio o la carpeta interrumpió el lote. {0}</value></data>
+  <data name="Bulk_RateLimited" xml:space="preserve"><value>El sitio limitó las descargas. Inténtalo más tarde. {0}</value></data>
+  <data name="Bulk_Credentials" xml:space="preserve"><value>Configura las credenciales de API de {0} para continuar. {1}</value></data>
+  <data name="Bulk_PickUnavailable" xml:space="preserve"><value>Este dispositivo no permite elegir una carpeta para el lote.</value></data>
+  <data name="Bulk_NoRatings" xml:space="preserve"><value>Selecciona al menos una clasificación antes de descargar.</value></data>
 </root>

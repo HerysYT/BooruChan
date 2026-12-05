@@ -29,6 +29,7 @@ public partial class MainViewModel
 
     partial void OnActiveSiteChanged(BooruSite value)
     {
+        NotifyTagBlocks();
         OnPropertyChanged(nameof(CanConfigureBooru));
         OnPropertyChanged(nameof(SupportsRatings));
         OnPropertyChanged(nameof(CanFilterRatings));
@@ -72,6 +73,17 @@ public partial class MainViewModel
             _catalogReadFailed = true;
             ActionMessage = _text.Get("Booru_CatalogReadFailed");
         }
+        // Load the block badge even when all ratings are disabled and SearchAsync will not fetch.
+        try { await InitializeTagBlocksAsync(); }
+        catch (Exception error)
+        {
+            Trace.TraceWarning("Unable to read tag blocks: {0}", error.GetType().Name);
+            LoadFailed = true;
+            HasMore = true;
+            _activeQuery = Query?.Trim() ?? "";
+            SetSearchStatus(_text.Get("TagBlocks_ReadFailed"));
+            return;
+        }
         finally
         {
             IsInitializingBoorus = false;
@@ -86,11 +98,10 @@ public partial class MainViewModel
             return;
 
         await SwitchFavoritesAsync(false);
-        var changed = site.Id != ActiveSite.Id;
         var profileChanged = site != ActiveSite;
         ActiveSite = site;
-        if (query is not null || changed)
-            Query = query ?? "";
+        if (query is not null)
+            Query = query;
         var search = SearchAsync();
         if (profileChanged)
             await Task.WhenAll(SaveBoorusAsync(), search);

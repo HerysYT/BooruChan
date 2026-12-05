@@ -18,6 +18,72 @@ public sealed class RemoteBooruClientTests
     private static readonly BooruSite Dapi = new("Fixture", new Uri("https://fixture.invalid/booru/"), BooruEngine.Dapi);
 
     [Fact]
+    public async Task Categorized_post_tags_are_retained_without_separate_requests()
+    {
+        using var handler = new FixtureHandler("""
+            [{"id":42,"file_url":"/full.png","tag_string":"sky alice work jpeg_artifacts artist_name",
+              "tag_string_general":"sky","tag_string_artist":"artist_name","tag_string_meta":"jpeg_artifacts",
+              "tag_string_copyright":"work","tag_string_character":"alice"}]
+            """);
+        using var http = new HttpClient(handler);
+        var page = await new RemoteBooruClient(http).SearchAsync(Dapi with { Engine = BooruEngine.Danbooru }, "", 0, 30, Token);
+        var tags = page.Posts.Single().TagCategories;
+        tags["artist_name"].ShouldBe(TagCategory.Artist);
+        tags["jpeg_artifacts"].ShouldBe(TagCategory.Metadata);
+        tags["alice"].ShouldBe(TagCategory.Character);
+        tags["work"].ShouldBe(TagCategory.Copyright);
+        tags["sky"].ShouldBe(TagCategory.General);
+        handler.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("""{"tag":[{"name":"artist_name","type":1},{"name":"jpeg_artifacts","type":5},{"name":"sky","type":0}]}""")]
+    [InlineData("""<tags><tag name="artist_name" type="1"/><tag name="jpeg_artifacts" type="5"/><tag name="sky" type="0"/></tags>""")]
+    public async Task Dapi_types_use_one_batch_and_cached_names_keep_the_site_boundary(string body)
+    {
+        using var handler = new FixtureHandler(body);
+        using var http = new HttpClient(handler);
+        var client = new RemoteBooruClient(http);
+        string[] names = ["artist_name", "jpeg_artifacts", "sky", "missing"];
+        var categories = await client.GetTagCategoriesAsync(Dapi, names, Token);
+        handler.Url!.Query.ShouldContain("names=artist_name%20jpeg_artifacts%20sky%20missing");
+        categories["artist_name"].ShouldBe(TagCategory.Artist);
+        categories["jpeg_artifacts"].ShouldBe(TagCategory.Metadata);
+        categories["sky"].ShouldBe(TagCategory.General);
+        categories["missing"].ShouldBe(TagCategory.Unknown);
+        await client.GetTagCategoriesAsync(Dapi, names, Token);
+        handler.Count.ShouldBe(1);
+        await client.GetTagCategoriesAsync(Dapi with { BaseUri = new Uri("https://other.invalid/") }, names, Token);
+        handler.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Safebooru_uses_one_post_page_for_types_and_filters_unrelated_links()
+    {
+        using var handler = new FixtureHandler("""
+            <ul>
+              <li class="tag-type-artist tag"><a href="index.php?page=wiki&amp;s=list&amp;search=artist_name">?</a>
+                <a href="index.php?page=post&amp;s=list&amp;tags=artist_name">artist name</a></li>
+              <li class="tag-type-metadata tag"><a href="index.php?page=post&amp;s=list&amp;tags=highres">highres</a></li>
+              <li class="tag-type-general tag"><a href="index.php?page=post&amp;s=list&amp;tags=round_glasses">round glasses</a></li>
+              <li class="tag-type-character tag"><a href="https://other.invalid/?tags=round_glasses">unrelated</a></li>
+              <li class="tag-type-character tag"><a href="index.php?page=post&amp;s=list&amp;tags=not_in_post">not in post</a></li>
+            </ul>
+            """, "text/html");
+        using var http = new HttpClient(handler);
+        var client = new RemoteBooruClient(http);
+        string[] tags = ["round_glasses", "artist_name", "highres"];
+        var result = await client.GetTagCategoriesAsync(BooruSite.Safebooru, tags, Token, 42);
+        handler.Url!.Query.ShouldBe("?page=post&s=view&id=42");
+        result["artist_name"].ShouldBe(TagCategory.Artist);
+        result["highres"].ShouldBe(TagCategory.Metadata);
+        result["round_glasses"].ShouldBe(TagCategory.General);
+        result.ShouldNotContainKey("not_in_post");
+        await client.GetTagCategoriesAsync(BooruSite.Safebooru, tags, Token, 43);
+        handler.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Dapi_json_maps_relative_urls_and_zero_based_pagination()
     {
         using var handler = new FixtureHandler("""

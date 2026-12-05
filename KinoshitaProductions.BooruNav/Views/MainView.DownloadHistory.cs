@@ -1,0 +1,58 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using KinoshitaProductions.BooruNav.Media;
+
+namespace KinoshitaProductions.BooruNav.Views;
+
+public partial class MainView
+{
+    private DownloadHistoryStore? _downloadHistory;
+    private IInputElement? _focusBeforeDownloadHistory;
+    private bool _historyCloseWired;
+
+    private DownloadHistoryStore HistoryStore => _downloadHistory ??= new DownloadHistoryStore(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "download-history.json"));
+
+    private async void OnOpenDownloadHistory(object? sender, RoutedEventArgs e)
+    {
+        var overlay = this.FindControl<DownloadHistoryView>("DownloadHistoryOverlay");
+        if (overlay is null || overlay.IsVisible) return;
+        BulkDownloadButton.Flyout?.Hide();
+        DismissTagSuggestions();
+        _focusBeforeDownloadHistory = TopLevel.GetTopLevel(this)?.FocusManager.GetFocusedElement();
+        if (!_historyCloseWired)
+        {
+            overlay.Closed += (_, _) =>
+            {
+                GallerySurface.IsEnabled = true;
+                _focusBeforeDownloadHistory?.Focus();
+                _focusBeforeDownloadHistory = null;
+            };
+            _historyCloseWired = true;
+        }
+        GallerySurface.IsEnabled = false;
+        await overlay.ShowAsync(HistoryStore);
+    }
+
+    private bool TryCloseDownloadHistory()
+    {
+        var overlay = this.FindControl<DownloadHistoryView>("DownloadHistoryOverlay");
+        if (overlay?.IsVisible != true) return false;
+        overlay.Close();
+        return true;
+    }
+
+    private async Task RecordDownloadHistoryAsync(DownloadHistoryEntry entry)
+    {
+        try { await HistoryStore.AppendAsync(entry); }
+        catch (Exception error)
+        {
+            Trace.TraceWarning("Unable to save download history: {0}", error.GetType().Name);
+        }
+    }
+}

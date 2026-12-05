@@ -32,26 +32,37 @@ public class ShellViewModelTests
     }
 
     [Fact]
-    public async Task Switching_to_gelbooru_clears_old_results_and_exposes_connection_action_on_401()
+    public async Task Switching_to_gelbooru_keeps_the_query_but_clears_old_results_on_401()
     {
+        const string query = "round_glasses landscape -blue_sky";
         using var nozomi = new NozomiClient();
-        using var http = new HttpClient(new Fixture());
-        var main = new MainViewModel(nozomi, LocalizationService.Instance, remote: new RemoteBooruClient(http));
+        using var fixture = new Fixture();
+        using var http = new HttpClient(fixture, disposeHandler: false);
+        var main = new MainViewModel(nozomi, LocalizationService.Instance, remote: new RemoteBooruClient(http)) { Query = query };
         await main.InitializeBoorusAsync();
         main.ShowPreview(main.Rows[0].Tiles[0].Post);
 
         await main.ActivateBooruAsync(BooruSite.Gelbooru);
 
         main.ActiveSite.ShouldBe(BooruSite.Gelbooru);
+        main.Query.ShouldBe(query);
+        Uri.UnescapeDataString(fixture.LastRequest!.Query).ShouldContain("tags=" + query + "&");
         main.Rows.ShouldBeEmpty();
         main.SelectedPost.ShouldBeNull();
         main.RequiresCredentials.ShouldBeTrue();
+
+        await main.ActivateBooruAsync(BooruSite.Safebooru, "portrait");
+        main.Query.ShouldBe("portrait");
     }
 
     private sealed class Fixture : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(request.RequestUri!.Host == "safebooru.org"
+        public Uri? LastRequest { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            LastRequest = request.RequestUri!;
+            return Task.FromResult(LastRequest.Host == "safebooru.org"
                 ? new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent("""
@@ -59,5 +70,6 @@ public class ShellViewModelTests
                         """)
                 }
                 : new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        }
     }
 }

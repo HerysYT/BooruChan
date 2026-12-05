@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using KinoshitaProductions.BooruNav.Controls;
@@ -18,6 +20,57 @@ namespace KinoshitaProductions.BooruNav.UiTests;
 
 public class MainViewTests
 {
+    [AvaloniaFact]
+    public void Clear_search_button_and_keyboard_deletion_can_be_undone()
+    {
+        const string query = "round_glasses landscape";
+        using var client = new NozomiClient();
+        var model = new MainViewModel(client, LocalizationService.Instance);
+        var view = new MainView { DataContext = model };
+        var window = new Window { Width = 400, Height = 620, Content = view };
+        window.Show();
+        try
+        {
+            var search = view.FindControl<TextBox>("SearchBox").ShouldNotBeNull();
+            var clear = view.FindControl<Button>("ClearSearchButton").ShouldNotBeNull();
+            Dispatcher.UIThread.RunJobs();
+            clear.IsVisible.ShouldBeFalse();
+            search.Focus().ShouldBeTrue();
+            window.KeyTextInput(query);
+            Dispatcher.UIThread.RunJobs();
+            model.Query.ShouldBe(query);
+
+            var center = new Point(clear.Bounds.Width / 2, clear.Bounds.Height / 2);
+            var location = clear.TranslatePoint(center, window).ShouldNotBeNull();
+            window.MouseMove(location);
+            window.MouseDown(location, MouseButton.Left);
+            window.MouseUp(location, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            model.Query.ShouldBeEmpty();
+            clear.IsVisible.ShouldBeFalse();
+            search.IsFocused.ShouldBeTrue();
+            PressUndo();
+            model.Query.ShouldBe(query);
+
+            window.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.Control);
+            window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            model.Query.ShouldBeEmpty();
+            PressUndo();
+            model.Query.ShouldBe(query);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        void PressUndo()
+        {
+            window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     [AvaloniaFact]
     public void Gallery_recycles_rows_and_keeps_preview_while_scrolling()
     {

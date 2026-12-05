@@ -76,30 +76,25 @@ public partial class MainView
         using var cancellation = new CancellationTokenSource();
         _downloadCancellation = cancellation;
         var summary = new BulkDownloadProgress();
+        DownloadHistoryOutcome? historyOutcome = null;
         string Describe(BulkDownloadProgress counts) => string.Format(text.CurrentLanguage, text.Get("Bulk_Summary"),
             counts.Saved, counts.Skipped, counts.Failed);
 
         try
         {
-            using var lastFolder = _downloadFolder is null ? null : await storage.TryGetFolderFromPathAsync(_downloadFolder);
-            using var downloads = lastFolder is null ? await storage.TryGetWellKnownFolderAsync(WellKnownFolder.Downloads) : null;
-            var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = text.Get("Bulk_ChooseFolder"), SuggestedStartLocation = lastFolder ?? downloads, AllowMultiple = false
-            });
-            if (folders.Count == 0)
-                return;
-            using var folder = folders[0];
+            using var folder = await GetDownloadFolderAsync(storage, forcePicker: !UsesDocumentDownloadFolder);
+            if (folder is null) return;
             cancellation.Token.ThrowIfCancellationRequested();
-            using var background = await StartBackgroundDownloadAsync(cancellation);
-            background?.Report(0, total);
-            var localPath = folder.TryGetLocalPath();
+            var localPath = UsesDocumentDownloadFolder ? null : folder.TryGetLocalPath();
             _downloadFolder = localPath;
             model.CanShowDownloadFolder = localPath is not null;
             model.DownloadProgress = 0;
             model.DownloadIndeterminate = total is null;
             model.IsDownloading = true;
+            historyOutcome = DownloadHistoryOutcome.Failed;
             model.ActionMessage = text.Get("Bulk_Starting");
+            using var background = await StartBackgroundDownloadAsync(cancellation);
+            background?.Report(0, total);
 
             var progress = new Progress<BulkDownloadProgress>(counts =>
             {
@@ -114,16 +109,24 @@ public partial class MainView
             });
             var retry = new DownloadRetry();
             summary = await BulkMediaDownload.RunAsync(items(retry, cancellation.Token), (item, token) =>
-                SaveBulkItemAsync(downloader, folder, localPath, item, token), progress, cancellation.Token, retry);
+                model.IsPostBlocked(item.Post)
+                    ? Task.FromResult(BulkDownloadOutcome.Skipped)
+                    : SaveBulkItemAsync(downloader, folder, localPath, item, token), progress, cancellation.Token, retry);
             model.ActionMessage = Describe(summary);
+            historyOutcome = summary.Failed == 0 ? DownloadHistoryOutcome.Succeeded : DownloadHistoryOutcome.Failed;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
+            if (historyOutcome is not null) historyOutcome = DownloadHistoryOutcome.Canceled;
             model.ActionMessage = string.Format(text.CurrentLanguage, text.Get("Bulk_Canceled"), Describe(summary));
         }
         catch (BooruAuthenticationException)
         {
             model.ActionMessage = string.Format(text.CurrentLanguage, text.Get("Bulk_Credentials"), siteName, Describe(summary));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            model.ActionMessage = text.Get("Library_FolderAccessFailed");
         }
         catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.TooManyRequests)
         {
@@ -138,6 +141,9 @@ public partial class MainView
         {
             _downloadCancellation = null;
             model.IsDownloading = false;
+            if (historyOutcome is { } outcome)
+                await RecordDownloadHistoryAsync(new DownloadHistoryEntry(DateTimeOffset.UtcNow, siteName,
+                    null, true, outcome, summary.Saved, summary.Skipped, summary.Failed));
         }
     }
 

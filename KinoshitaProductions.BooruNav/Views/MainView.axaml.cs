@@ -25,10 +25,13 @@ public partial class MainView : UserControl
     private int _tabChange;
     private MainViewModel? _paginationModel;
     private bool _pageCheckQueued;
+    private Vector _previewSwipe;
+    private TopLevel? _touchTopLevel;
 
     public MainView()
     {
         InitializeComponent();
+        Classes.Set("mobile", OperatingSystem.IsAndroid() || OperatingSystem.IsIOS());
         SizeChanged += (_, e) => ApplyCompactLayout(e.NewSize.Width);
         TagPopup.PlacementTarget = SearchBox;
         InitializeRatingPicker();
@@ -55,6 +58,14 @@ public partial class MainView : UserControl
 
     private async void OnSearchClick(object? sender, RoutedEventArgs e) => await SearchAsync();
 
+    private void OnClearSearchClick(object? sender, RoutedEventArgs e)
+    {
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+        SearchBox.SelectedText = "";
+        DismissTagSuggestions();
+    }
+
     private async void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter)
@@ -65,6 +76,26 @@ public partial class MainView : UserControl
 
     private async void OnViewKeyDown(object? sender, KeyEventArgs e)
     {
+        if (DownloadHistoryOverlay.IsVisible || SearchLibraryOverlay.IsVisible)
+        {
+            if (e.Key is Key.Escape or Key.BrowserBack)
+            {
+                if (!TryCloseDownloadHistory())
+                    CloseSearchLibrary();
+                e.Handled = true;
+            }
+            return;
+        }
+        if (TagBlocksOverlay.IsVisible)
+        {
+            if (e.Key is Key.Escape or Key.BrowserBack)
+            {
+                CloseTagBlocks();
+                e.Handled = true;
+            }
+            return;
+        }
+
         if (HandleTagSuggestionKey(e))
         {
             e.Handled = true;
@@ -176,9 +207,11 @@ public partial class MainView : UserControl
         ++_tabChange;
         DismissTagSuggestions();
         CancelThumbnailPrefetch();
+        var siteId = model.ActiveSite.Id;
+        var query = model.Query;
         var search = model.SearchAsync();
         GalleryScroll.Offset = default;
-        await search;
+        await Task.WhenAll(search, RecordSubmittedSearchAsync(model, siteId, query));
     }
 
     private async void OnMoreClick(object? sender, RoutedEventArgs e)
@@ -257,7 +290,7 @@ public partial class MainView : UserControl
 
     private void ApplyCompactLayout(double width)
     {
-        var compact = width > 0 && width < 700;
+        var compact = width > 0 && (width < 700 || Classes.Contains("mobile"));
         if (Classes.Contains("compact") == compact)
             return;
 
@@ -309,6 +342,64 @@ public partial class MainView : UserControl
 
     private void OnNextPost(object? sender, RoutedEventArgs e) => MovePreview(1);
 
+    private void OnPreviewSwipe(object? sender, SwipeGestureEventArgs e)
+    {
+        _previewSwipe += e.Delta;
+        e.Handled = true;
+    }
+
+    private void OnPreviewSwipeEnded(object? sender, SwipeGestureEndedEventArgs e)
+    {
+        var swipe = _previewSwipe;
+        _previewSwipe = default;
+        var distance = Math.Abs(swipe.X);
+        if (distance < 36 || distance < Math.Abs(swipe.Y) * 1.4 || Gallery is not { HasSelection: true } model)
+            return;
+
+        // Avalonia reports content movement, which is opposite to finger movement.
+        if (swipe.X > 0 && model.HasNextMedia)
+            model.NextMediaCommand.Execute(null);
+        else if (swipe.X < 0 && model.HasPreviousMedia)
+            model.PreviousMediaCommand.Execute(null);
+        else
+            MovePreview(swipe.X > 0 ? 1 : -1);
+        e.Handled = true;
+    }
+
+    private void OnPreviewSaveAs(object? sender, RoutedEventArgs e)
+    {
+        PreviewOptionsButton.Flyout?.Hide();
+        OnSaveAsClick(sender, e);
+    }
+
+    private void OnPreviewChooseFolder(object? sender, RoutedEventArgs e)
+    {
+        PreviewOptionsButton.Flyout?.Hide();
+        OnChooseDownloadFolder(sender, e);
+    }
+
+    private void OnPreviewBackRequested(object? sender, RoutedEventArgs e)
+    {
+        if (e.Handled)
+            return;
+        if (TryCloseDownloadHistory() || SearchLibraryOverlay.IsVisible)
+        {
+            CloseSearchLibrary();
+            e.Handled = true;
+            return;
+        }
+        if (TagBlocksOverlay.IsVisible)
+        {
+            CloseTagBlocks();
+            e.Handled = true;
+            return;
+        }
+        if (Gallery is not { HasSelection: true } model)
+            return;
+        model.ClosePreviewCommand.Execute(null);
+        e.Handled = true;
+    }
+
     private void MovePreview(int direction)
     {
         if (Gallery is not { } model || model.MovePost(direction) is not { } index)
@@ -325,14 +416,15 @@ public partial class MainView : UserControl
 
     private async void OnTagClick(object? sender, RoutedEventArgs e)
     {
-        if (Gallery is not { SelectedPost: { } post } model || sender is not Button { DataContext: string tag })
+        if (Gallery is not { SelectedPost: { } post } model ||
+            sender is not Button { DataContext: PostTagViewModel tag })
             return;
 
         foreach (var site in model.Sites)
         {
             if (site.Id != post.SiteId)
                 continue;
-            await SwitchBooruAsync(site, tag);
+            await Task.WhenAll(SwitchBooruAsync(site, tag.Name), RecordSubmittedSearchAsync(model, site.Id, tag.Name));
             SearchBox.Focus();
             return;
         }
@@ -443,6 +535,10 @@ public partial class MainView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_touchTopLevel is not null)
+            _touchTopLevel.BackRequested -= OnPreviewBackRequested;
+        _touchTopLevel = null;
+        _previewSwipe = default;
         ObserveRatingModel(null);
         ObservePagination(null);
         DismissTagSuggestions();
@@ -456,8 +552,14 @@ public partial class MainView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (Classes.Contains("mobile") && TopLevel.GetTopLevel(this) is { } topLevel)
+        {
+            _touchTopLevel = topLevel;
+            topLevel.BackRequested += OnPreviewBackRequested;
+        }
         ObserveRatingModel(Gallery);
         ObservePagination(Gallery);
+        _ = RestoreDownloadFolderAsync();
         if (Gallery is { } model)
             _ = model.RefreshFavoritesAsync();
     }

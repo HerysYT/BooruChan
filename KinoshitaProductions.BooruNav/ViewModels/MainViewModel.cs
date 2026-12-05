@@ -20,6 +20,8 @@ public partial class MainViewModel : ViewModelBase
     private readonly NozomiClient _client;
     private readonly ILocalizationService _text;
     private readonly List<GalleryTile> _tiles = new();
+    private readonly List<GalleryTile> _visibleSearchTiles = new();
+    private readonly List<GalleryTile> _visibleFavoriteTiles = new();
     private readonly HashSet<uint> _seen = new();
     private CancellationTokenSource? _request;
     private string _activeQuery = "";
@@ -31,13 +33,16 @@ public partial class MainViewModel : ViewModelBase
     private GalleryTile? _selectedTile;
 
     public MainViewModel(NozomiClient client, ILocalizationService text, FavoriteStore? favorites = null,
-        RemoteBooruClient? remote = null, BooruCatalogStore? catalog = null)
+        RemoteBooruClient? remote = null, BooruCatalogStore? catalog = null, TagBlockStore? tagBlocks = null,
+        SearchLibraryStore? searchLibrary = null)
     {
         _client = client;
         _text = text;
         _favorites = favorites;
         _remote = remote;
         _catalog = catalog;
+        _tagBlockStore = tagBlocks;
+        _searchLibraryStore = searchLibrary;
         _activeSite = remote is null ? BooruSite.Nozomi : BooruSite.Safebooru;
         _status = _searchStatus = _text.Get("Gallery_Ready");
     }
@@ -90,6 +95,7 @@ public partial class MainViewModel : ViewModelBase
         _pagesWithoutNewPosts = 0;
         PageScanPaused = false;
         _tiles.Clear();
+        _visibleSearchTiles.Clear();
         _seen.Clear();
         if (!IsFavoritesView)
             RebuildRows();
@@ -125,6 +131,8 @@ public partial class MainViewModel : ViewModelBase
 
         try
         {
+            await InitializeTagBlocksAsync();
+            if (_request != request) return;
             var site = ActiveSite;
             var ratings = ContentRatings.GetSelection(site);
             var limit = _tiles.Count == 0 && SupportsRatings && ratings != ContentRatings.Available(site) ? 3 : 1;
@@ -141,7 +149,7 @@ public partial class MainViewModel : ViewModelBase
             if (_request != request)
                 return;
 
-            var loadedCount = _tiles.Count;
+            var loadedCount = _visibleSearchTiles.Count;
             foreach (var post in page.Posts)
             {
                 if (_seen.Add(post.Id))
@@ -151,12 +159,12 @@ public partial class MainViewModel : ViewModelBase
             OnPropertyChanged(nameof(HasNextPost));
 
             HasMore = page.HasMore && page.NextOffset > offset;
-            _pagesWithoutNewPosts = _tiles.Count == loadedCount ? _pagesWithoutNewPosts + 1 : 0;
+            _pagesWithoutNewPosts = _visibleSearchTiles.Count == loadedCount ? _pagesWithoutNewPosts + 1 : 0;
             PageScanPaused = HasMore && _pagesWithoutNewPosts >= 3;
             _nextOffset = page.NextOffset;
-            SetSearchStatus(_tiles.Count == 0
+            SetSearchStatus(_visibleSearchTiles.Count == 0
                 ? _text.Get(HasMore ? "Gallery_NoPostsOnPage" : "Gallery_Empty")
-                : string.Format(_text.CurrentLanguage, _text.Get("Gallery_PostsLoaded"), _tiles.Count));
+                : string.Format(_text.CurrentLanguage, _text.Get("Gallery_PostsLoaded"), _visibleSearchTiles.Count));
         }
         catch (BooruAuthenticationException)
         {
@@ -212,6 +220,10 @@ public partial class MainViewModel : ViewModelBase
 
     private void RebuildRows()
     {
+        _visibleSearchTiles.Clear();
+        _visibleSearchTiles.AddRange(_tiles.Where(tile => !IsPostBlocked(tile.Post)));
+        _visibleFavoriteTiles.Clear();
+        _visibleFavoriteTiles.AddRange(_favoriteTiles.Where(tile => !IsPostBlocked(tile.Post)));
         var tiles = VisibleTiles;
         Rows.Clear();
         for (int index = 0; index < tiles.Count; index += Columns)
@@ -222,22 +234,25 @@ public partial class MainViewModel : ViewModelBase
             Rows.Add(row);
         }
         OnPropertyChanged(nameof(IsEmpty));
+        UpdateSelectedTile();
     }
 
     private void AddTile(GalleryTile tile)
     {
-        var startsRow = _tiles.Count % Columns == 0;
         _tiles.Add(tile);
-        if (IsFavoritesView)
-            return;
-        if (startsRow)
+        if (IsPostBlocked(tile.Post)) return;
+        _visibleSearchTiles.Add(tile);
+        if (IsFavoritesView) return;
+        if (Rows.Count == 0 || Rows[^1].Tiles.Count == Columns)
             Rows.Add(new GalleryRow(Columns));
         Rows[^1].Tiles.Add(tile);
     }
 
     public void ShowPreview(NozomiPost post)
     {
+        if (IsPostBlocked(post)) return;
         SelectedPost = post;
+        UpdateSelectedTags();
         UpdateSelectedTile();
         SelectMedia(0);
     }
@@ -260,11 +275,12 @@ public partial class MainViewModel : ViewModelBase
     private void ClosePreview()
     {
         SelectedPost = null;
+        UpdateSelectedTags();
         UpdateSelectedTile();
         SelectMedia(0);
     }
 
-    private List<GalleryTile> VisibleTiles => IsFavoritesView ? _favoriteTiles : _tiles;
+    private List<GalleryTile> VisibleTiles => IsFavoritesView ? _visibleFavoriteTiles : _visibleSearchTiles;
 
     private void UpdateSelectedTile()
     {

@@ -23,7 +23,7 @@ public sealed class BooruAuthenticationException : Exception
         "O site recusou o acesso à API. Verifique o usuário, a chave de API e as permissões da conta.") { }
 }
 
-public sealed class RemoteBooruClient(HttpClient client)
+public sealed partial class RemoteBooruClient(HttpClient client)
 {
     private const int MaximumPayloadBytes = 8 * 1024 * 1024;
 
@@ -181,7 +181,7 @@ public sealed class RemoteBooruClient(HttpClient client)
         return copy.ToArray();
     }
 
-    private static (List<Dictionary<string, string>>, int?) ParseJson(string text)
+    private static (List<Dictionary<string, string>>, int?) ParseJson(string text, string itemName = "post")
     {
         using var document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 32 });
         var root = document.RootElement;
@@ -197,7 +197,7 @@ public sealed class RemoteBooruClient(HttpClient client)
             total = ParseCount(JsonString(root, "count"));
             if (root.TryGetProperty("@attributes", out var attributes))
                 total ??= ParseCount(JsonString(attributes, "count"));
-            if (root.TryGetProperty("post", out var posts) || root.TryGetProperty("posts", out posts))
+            if (root.TryGetProperty(itemName, out var posts) || root.TryGetProperty(itemName + "s", out posts))
                 root = posts;
             else if (total == 0)
                 return ([], 0);
@@ -237,7 +237,7 @@ public sealed class RemoteBooruClient(HttpClient client)
         return (rows, total);
     }
 
-    private static (List<Dictionary<string, string>>, int?) ParseXml(string text)
+    private static (List<Dictionary<string, string>>, int?) ParseXml(string text, string itemName = "post")
     {
         using var input = new StringReader(text);
         using var reader = XmlReader.Create(input, new XmlReaderSettings
@@ -251,10 +251,10 @@ public sealed class RemoteBooruClient(HttpClient client)
         ThrowApiFailure(reason ?? (root.Name.LocalName is "response" or "error" ? root.Value : null));
         if (root.Attribute("success")?.Value.Equals("false", StringComparison.OrdinalIgnoreCase) == true || root.Name.LocalName == "error")
             throw new InvalidDataException("O site informou um erro na consulta. Confira as tags e tente novamente.");
-        if (root.Name.LocalName != "posts")
+        if (root.Name.LocalName != itemName + "s")
             throw new InvalidDataException("A API não retornou uma lista XML de posts reconhecida.");
         var rows = new List<Dictionary<string, string>>();
-        foreach (var post in root.Elements().Where(element => element.Name.LocalName == "post"))
+        foreach (var post in root.Elements().Where(element => element.Name.LocalName == itemName))
         {
             var row = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var attribute in post.Attributes())
@@ -297,10 +297,19 @@ public sealed class RemoteBooruClient(HttpClient client)
         int height = ParseCount(Value("height", "image_height", "file_height")) ?? 0;
         string[] tags = (Value("tags", "tag_string") ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .Distinct(StringComparer.Ordinal).ToArray();
+        var categories = new Dictionary<string, TagCategory>(StringComparer.Ordinal);
+        foreach (var (suffix, category) in new[] { ("general", TagCategory.General), ("artist", TagCategory.Artist),
+                     ("copyright", TagCategory.Copyright), ("character", TagCategory.Character), ("meta", TagCategory.Metadata) })
+        {
+            foreach (string tag in (Value("tag_string_" + suffix) ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                categories[tag] = category;
+        }
+        tags = tags.Concat(categories.Keys).Distinct(StringComparer.Ordinal).ToArray();
         var media = new NozomiMedia(thumbnail, preview, file, video, width, height, extension);
         return new NozomiPost(id, [media], tags)
         {
             SiteId = site.Id,
+            TagCategories = categories,
             Rating = ContentRatings.Parse(site, Value("rating")),
             SourcePage = new Uri(baseUri, site.Engine == BooruEngine.Dapi
                 ? $"index.php?page=post&s=view&id={id}" : $"posts/{id}")

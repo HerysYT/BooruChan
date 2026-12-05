@@ -12,6 +12,7 @@ public sealed record NozomiPost(uint Id, IReadOnlyList<NozomiMedia> MediaItems, 
     public string SiteId { get; init; } = "https://nozomi.la/";
     public Uri? SourcePage { get; init; }
     public ContentRating Rating { get; init; } = ContentRating.Unknown;
+    public IReadOnlyDictionary<string, TagCategory> TagCategories { get; init; } = new Dictionary<string, TagCategory>();
     public Uri ThumbnailUrl => MediaItems[0].ThumbnailUrl;
     public Uri PreviewUrl => MediaItems[0].PreviewUrl;
     public Uri MediaUrl => MediaItems[0].MediaUrl;

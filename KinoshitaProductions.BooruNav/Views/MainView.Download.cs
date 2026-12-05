@@ -37,6 +37,11 @@ public partial class MainView
             model.ActionMessage = text.Get("Library_SelectPost");
             return;
         }
+        if (model.IsPostBlocked(post))
+        {
+            model.ActionMessage = text.Get("TagBlocks_PostBlocked");
+            return;
+        }
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage ||
             App.Services?.GetService<MediaDownloader>() is not { } downloader)
         {
@@ -49,54 +54,84 @@ public partial class MainView
         using var cancellation = new CancellationTokenSource();
         _downloadCancellation = cancellation;
         IStorageFile? chosen = null;
+        IStorageFolder? mobileFolder = null;
         string? transferPath = null;
+        var createdDocument = false;
+        var documentSaved = false;
+        DownloadHistoryOutcome? historyOutcome = null;
+        var historyName = fileName;
         try
         {
-            using var lastFolder = _downloadFolder is null ? null : await storage.TryGetFolderFromPathAsync(_downloadFolder);
-            using var downloads = lastFolder is null ? await storage.TryGetWellKnownFolderAsync(WellKnownFolder.Downloads) : null;
-            var suggestedFolder = lastFolder ?? downloads;
-            var localFolder = suggestedFolder?.TryGetLocalPath();
-            var needsPicker = chooseLocation || localFolder is null;
+            var needsPicker = chooseLocation;
             string? path;
-            if (needsPicker)
+            if (UsesDocumentDownloadFolder && !chooseLocation)
             {
-                if (!storage.CanSave)
-                {
-                    model.ActionMessage = text.Get("Library_DownloadUnavailable");
-                    return;
-                }
-                chosen = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
-                {
-                    Title = text.Get("Library_SaveTitle"),
-                    SuggestedFileName = fileName,
-                    DefaultExtension = extension.TrimStart('.'),
-                    SuggestedStartLocation = suggestedFolder,
-                    ShowOverwritePrompt = true,
-                    FileTypeChoices = string.IsNullOrEmpty(extension) ? null :
-                    [
-                        new FilePickerFileType(extension[1..].ToUpperInvariant()) { Patterns = [$"*{extension}"] }
-                    ]
-                });
-                if (chosen is null)
-                    return;
-                path = chosen.TryGetLocalPath();
-                if (path is null)
-                {
-                    transferPath = Path.Combine(Path.GetTempPath(), $"booruchan-{Guid.NewGuid():N}{extension}");
-                    path = transferPath;
-                }
+                mobileFolder = await GetDownloadFolderAsync(storage, chooseLocation);
+                if (mobileFolder is null) return;
+                // Android's public Downloads path does not grant write access. Use the picker grant.
+                transferPath = Path.Combine(Path.GetTempPath(), $"booruchan-{Guid.NewGuid():N}{extension}");
+                path = transferPath;
+                needsPicker = true;
             }
             else
             {
-                path = NextAvailablePath(localFolder!, fileName);
+                using var lastFolder = UsesDocumentDownloadFolder
+                    ? await (App.Services?.GetService<DownloadFolderStore>()?.RestoreAsync(storage) ?? Task.FromResult<IStorageFolder?>(null))
+                    : _downloadFolder is null ? null : await storage.TryGetFolderFromPathAsync(_downloadFolder);
+                using var downloads = lastFolder is null && !UsesDocumentDownloadFolder
+                    ? await storage.TryGetWellKnownFolderAsync(WellKnownFolder.Downloads) : null;
+                var suggestedFolder = lastFolder ?? downloads;
+                var localFolder = UsesDocumentDownloadFolder ? null : suggestedFolder?.TryGetLocalPath();
+                needsPicker = chooseLocation || localFolder is null;
+                if (needsPicker)
+                {
+                    if (!storage.CanSave)
+                    {
+                        model.ActionMessage = text.Get("Library_DownloadUnavailable");
+                        return;
+                    }
+                    chosen = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+                    {
+                        Title = text.Get("Library_SaveTitle"),
+                        SuggestedFileName = fileName,
+                        // Android's picker appends DefaultExtension even if the suggested name includes it.
+                        DefaultExtension = OperatingSystem.IsAndroid() ? null : extension.TrimStart('.'),
+                        SuggestedStartLocation = suggestedFolder,
+                        ShowOverwritePrompt = true,
+                        FileTypeChoices = string.IsNullOrEmpty(extension) ? null :
+                        [
+                            new FilePickerFileType(extension[1..].ToUpperInvariant()) { Patterns = [$"*{extension}"] }
+                        ]
+                    });
+                    if (chosen is null) return;
+                    // ACTION_CREATE_DOCUMENT always creates a new document, safe to remove on failure.
+                    createdDocument = OperatingSystem.IsAndroid();
+                    path = UsesDocumentDownloadFolder ? null : chosen.TryGetLocalPath();
+                    if (path is null)
+                    {
+                        transferPath = Path.Combine(Path.GetTempPath(), $"booruchan-{Guid.NewGuid():N}{extension}");
+                        path = transferPath;
+                    }
+                }
+                else
+                {
+                    path = NextAvailablePath(localFolder!, fileName);
+                }
             }
 
-            using var background = await StartBackgroundDownloadAsync(cancellation);
-            background?.Report(0, null);
+            cancellation.Token.ThrowIfCancellationRequested();
             model.DownloadProgress = 0;
             model.DownloadIndeterminate = true;
             model.IsDownloading = true;
             model.ActionMessage = text.Get("Library_Downloading");
+            using var background = await StartBackgroundDownloadAsync(cancellation);
+            if (model.IsPostBlocked(post))
+            {
+                model.ActionMessage = text.Get("TagBlocks_PostBlocked");
+                return;
+            }
+            historyOutcome = DownloadHistoryOutcome.Failed;
+            background?.Report(0, null);
             var progress = new Progress<double?>(fraction =>
             {
                 if (!ReferenceEquals(_downloadCancellation, cancellation) || cancellation.IsCancellationRequested)
@@ -110,6 +145,14 @@ public partial class MainView
                 await SaveMediaFileAsync(downloader, media, path, progress, token, overwrite: needsPicker).ConfigureAwait(false);
                 return true;
             }, cancellation.Token);
+            if (mobileFolder is not null)
+            {
+                cancellation.Token.ThrowIfCancellationRequested();
+                var availableName = await NextAvailableDocumentNameAsync(mobileFolder, fileName);
+                chosen = await mobileFolder.CreateFileAsync(availableName)
+                    ?? throw new IOException("The selected download folder refused to create the file.");
+                createdDocument = true;
+            }
             if (transferPath is not null && chosen is not null)
             {
                 // Validate the full download before opening a mobile document-provider destination.
@@ -120,6 +163,9 @@ public partial class MainView
                     output.SetLength(output.Position);
                 await output.FlushAsync(cancellation.Token);
             }
+            documentSaved = true;
+            historyName = chosen?.Name ?? Path.GetFileName(path);
+            historyOutcome = DownloadHistoryOutcome.Succeeded;
             _downloadFolder = transferPath is null ? Path.GetDirectoryName(path) : null;
             model.CanShowDownloadFolder = _downloadFolder is not null;
             model.ActionMessage = string.Format(text.CurrentLanguage, text.Get("Library_DownloadSaved"),
@@ -127,7 +173,12 @@ public partial class MainView
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
+            if (historyOutcome is not null) historyOutcome = DownloadHistoryOutcome.Canceled;
             model.ActionMessage = text.Get("Library_DownloadCanceled");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            model.ActionMessage = text.Get("Library_FolderAccessFailed");
         }
         catch (Exception ex)
         {
@@ -136,7 +187,13 @@ public partial class MainView
         }
         finally
         {
+            if (createdDocument && !documentSaved && chosen is not null)
+            {
+                try { await chosen.DeleteAsync(); }
+                catch (Exception error) { Trace.TraceWarning("Unable to remove an incomplete document: {0}", error.GetType().Name); }
+            }
             chosen?.Dispose();
+            mobileFolder?.Dispose();
             if (transferPath is not null)
             {
                 try { File.Delete(transferPath); }
@@ -145,11 +202,130 @@ public partial class MainView
             }
             _downloadCancellation = null;
             model.IsDownloading = false;
+            if (historyOutcome is { } outcome)
+                await RecordDownloadHistoryAsync(new DownloadHistoryEntry(DateTimeOffset.UtcNow,
+                    model.Sites.FirstOrDefault(site => site.Id == post.SiteId)?.Name ?? post.PostUrl.Host,
+                    historyName, false, outcome, documentSaved ? 1 : 0, 0,
+                    outcome == DownloadHistoryOutcome.Failed ? 1 : 0));
         }
     }
 
-    private static async Task<IBackgroundDownloadSession?> StartBackgroundDownloadAsync(CancellationTokenSource cancellation) =>
-        App.BackgroundDownloads is { } service ? await service.StartAsync(cancellation.Cancel, cancellation.Token) : null;
+    private static bool UsesDocumentDownloadFolder => OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+
+    private async Task RestoreDownloadFolderAsync()
+    {
+        if (Gallery is not { } model || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage ||
+            App.Services?.GetService<DownloadFolderStore>() is not { } store) return;
+        using var folder = await store.RestoreAsync(storage);
+        if (folder is not null && ReferenceEquals(Gallery, model) && _downloadCancellation is null &&
+            string.IsNullOrEmpty(model.DownloadFolderName))
+            SetDownloadFolder(folder);
+    }
+
+    private async void OnChooseDownloadFolder(object? sender, RoutedEventArgs e)
+    {
+        if (Gallery is not { } model || _downloadCancellation is not null ||
+            TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+
+        BulkDownloadButton.Flyout?.Hide();
+        using var cancellation = new CancellationTokenSource();
+        _downloadCancellation = cancellation;
+        try
+        {
+            using var folder = await GetDownloadFolderAsync(storage, forcePicker: true);
+            if (folder is not null)
+                model.ActionMessage = string.Format(LocalizationService.Instance.CurrentLanguage,
+                    LocalizationService.Instance.Get("Library_FolderSelected"), folder.Name);
+        }
+        catch (Exception error)
+        {
+            Trace.TraceWarning("Unable to select the download folder: {0}", error.GetType().Name);
+            model.ActionMessage = LocalizationService.Instance.Get("Library_FolderAccessFailed");
+        }
+        finally { _downloadCancellation = null; }
+    }
+
+    private async Task<IStorageFolder?> GetDownloadFolderAsync(IStorageProvider storage, bool forcePicker)
+    {
+        var store = App.Services?.GetService<DownloadFolderStore>();
+        var previous = store is null ? null : await store.RestoreAsync(storage);
+        if (!forcePicker && previous is not null)
+        {
+            SetDownloadFolder(previous);
+            return previous;
+        }
+
+        using (previous)
+        {
+            var text = LocalizationService.Instance;
+            if (!storage.CanPickFolder)
+            {
+                if (Gallery is { } unavailable) unavailable.ActionMessage = text.Get("Bulk_PickUnavailable");
+                return null;
+            }
+            if (Gallery is { } model)
+                model.ActionMessage = text.Get(UsesDocumentDownloadFolder ? "Library_ChooseFolderHint" : "Bulk_ChooseFolder");
+            using var downloads = UsesDocumentDownloadFolder || previous is not null
+                ? null : await storage.TryGetWellKnownFolderAsync(WellKnownFolder.Downloads);
+            var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = text.Get("Library_ChooseFolder"), SuggestedStartLocation = previous ?? downloads, AllowMultiple = false
+            });
+            if (folders.Count == 0)
+            {
+                if (Gallery is { } canceled) canceled.ActionMessage = null;
+                return null;
+            }
+            var selected = folders[0];
+            try
+            {
+                if (store is not null) await store.RememberAsync(selected);
+                SetDownloadFolder(selected);
+                return selected;
+            }
+            catch
+            {
+                selected.Dispose();
+                throw;
+            }
+        }
+    }
+
+    private void SetDownloadFolder(IStorageFolder folder)
+    {
+        _downloadFolder = UsesDocumentDownloadFolder ? null : folder.TryGetLocalPath();
+        if (Gallery is not { } model) return;
+        model.DownloadFolderName = folder.Name;
+        model.CanShowDownloadFolder = _downloadFolder is not null;
+    }
+
+    private static async Task<string> NextAvailableDocumentNameAsync(IStorageFolder folder, string fileName)
+    {
+        var candidate = fileName;
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        var extension = Path.GetExtension(fileName);
+        for (var suffix = 2; ; suffix++)
+        {
+            using var existing = await folder.GetFileAsync(candidate);
+            if (existing is null) return candidate;
+            candidate = $"{stem} ({suffix}){extension}";
+        }
+    }
+
+    private static async Task<IBackgroundDownloadSession?> StartBackgroundDownloadAsync(CancellationTokenSource cancellation)
+    {
+        if (App.BackgroundDownloads is not { } service) return null;
+        try
+        {
+            return await service.StartAsync(cancellation.Cancel, cancellation.Token);
+        }
+        catch (Exception error) when (!cancellation.IsCancellationRequested)
+        {
+            // The Android service can be refused during the transition back from a system picker.
+            Trace.TraceWarning("Download will continue in the app: {0}", error.GetType().Name);
+            return null;
+        }
+    }
 
     private static async Task SaveMediaFileAsync(MediaDownloader downloader, NozomiMedia media, string path,
         IProgress<double?>? progress, CancellationToken token, bool overwrite)

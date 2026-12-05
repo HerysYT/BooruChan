@@ -13,7 +13,7 @@ public partial class MainViewModel
 
     public int BulkSelectedCount => _bulkSelection.Count;
     public bool HasBulkSelection => BulkSelectedCount > 0;
-    public IReadOnlyList<NozomiPost> BulkSelectedPosts => _bulkSelection.Select(tile => tile.Post).ToArray();
+    public IReadOnlyList<NozomiPost> BulkSelectedPosts => _bulkSelection.Select(tile => tile.Post).Where(post => !IsPostBlocked(post)).ToArray();
 
     public void ToggleBulkSelection()
     {
@@ -28,6 +28,7 @@ public partial class MainViewModel
 
     public void ToggleBulkPost(GalleryTile tile)
     {
+        if (IsPostBlocked(tile.Post)) return;
         if (_bulkSelection.Remove(tile))
             tile.IsBulkSelected = false;
         else

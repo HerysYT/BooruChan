@@ -81,6 +81,12 @@ public partial class App : Application
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "boorus.json")));
         services.AddSingleton(_ => new ImageLoader(CreateHttpClient(DecompressionMethods.All, mediaReferer: true)));
         services.AddSingleton(_ => new MediaDownloader(CreateHttpClient(DecompressionMethods.None, mediaReferer: true)));
+        services.AddSingleton(_ => new DownloadFolderStore(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "download-folder.txt")));
+        services.AddSingleton(_ => new TagBlockStore(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "blocked-tags.json")));
+        services.AddSingleton(_ => new SearchLibraryStore(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "search-library.json")));
         services.AddSingleton(_ => new FavoriteStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "favorites.json")));
 

@@ -11,11 +11,19 @@ Fork de [KinoshitaProductions.BooruNav.NET](https://github.com/KinoshitaProducti
 - **Windows x64**. Extraia o pacote inteiro e abra `Booruちゃん.exe`. O runtime e o player VLC acompanham o pacote.
 - **Android 12 ou mais recente**. Instale o APK. O pacote de teste usa assinatura de desenvolvimento. Vídeos e imagens em tamanho original abrem no navegador do aparelho.
 
-A galeria abre no Safebooru na primeira execução. Use o seletor para trocar de booru. Role até perto do fim da galeria para carregar mais posts automaticamente. Para buscar tags compostas, use sublinhado dentro da tag, como `round_glasses`. Separe tags diferentes com espaços.
+A galeria abre no Safebooru na primeira execução. O seletor mantém as tags da busca ao trocar de booru. Use o **X** no campo para limpar as tags. No Windows, use **Ctrl+Z** para desfazer. Role até perto do fim da galeria para carregar mais posts automaticamente. Use sublinhado dentro de tags compostas, como `round_glasses`, e separe tags diferentes com espaços.
+
+Na prévia, as cores indicam o tipo de tag. Artistas aparecem primeiro, seguidos pelos metadados. As demais tags aparecem em ordem alfabética. No Android, deslize sobre a imagem para passar entre as mídias e os posts. Os botões de seta também navegam pelos posts.
 
 Use **Classificação** para marcar as categorias visíveis e **Configurar** para editar o perfil do site. No Gelbooru, informe o ID e a chave da API da sua própria conta. Em **Favoritos**, use **Exportar** e **Importar** para transferir a coleção em JSON.
 
+Abra **Tags bloqueadas** no menu da galeria e escolha **Todos os boorus** ou o site atual. Digite `-bara` para ocultar posts com essa tag ou `+landscape` para mostrar apenas posts com essa tag. Separe várias entradas por espaços. Clique em uma tag da lista para alternar entre **Negativo**, **Positivo** e **Desativado**. Cada regra do site prevalece sobre a regra global da mesma tag. O filtro vale na galeria, nos favoritos exibidos e nos downloads. Para excluir uma tag de uma única busca, digite `-bara` no campo de busca.
+
+Use o botão de marcador ao lado de **Buscar** para abrir a **Biblioteca de buscas**. Salve uma tag ou uma consulta com várias tags no booru atual. Em **Buscas recentes**, você pode ativar e limpar o histórico de buscas. Em **Downloads**, abra **Histórico de downloads** para ver os arquivos individuais e o resultado de cada lote.
+
 Em **Download em lote**, selecione posts da galeria ou use **Baixar tudo das tags**. Digite uma ou mais tags, como `landscape round_glasses`, e escolha uma pasta. O app percorre as páginas disponíveis no booru selecionado com os filtros ativos e salva as mídias originais. Repita o lote na mesma pasta para pular os arquivos já salvos.
+
+No Android, **Baixar** abre o seletor do sistema na primeira vez. Escolha ou crie uma subpasta e toque em **Usar esta pasta**. O app lembra o destino para downloads individuais e em lote. Para trocar, use **Pasta de downloads** no menu de opções da prévia ou no menu de lote. **Salvar como…** permite escolher o nome e o local de um arquivo.
 
 Quedas de conexão e respostas temporárias do servidor são tentadas novamente. No Android, downloads iniciados no app continuam com outra tela aberta ou com a tela bloqueada. Autorize notificações para acompanhar e cancelar a transferência pela área de notificações. Se o sistema encerrar o app, você pode repetir o lote na mesma pasta.
 
@@ -51,7 +59,7 @@ O projeto iOS precisa de um Mac, Xcode, workload iOS e configuração de assinat
 ## Créditos
 
 - **Base do projeto** – Kinoshita Productions e colaboradores do BooruNav.NET. [Repositório original](https://github.com/KinoshitaProductions/KinoshitaProductions.BooruNav.NET)
-- **Referência de uso e desempenho** – khoadng e colaboradores do Boorusama. Consultamos o fluxo de prévias, os downloads em lote, as tags favoritas e os ajustes por perfil. [Boorusama](https://github.com/khoadng/Boorusama)
+- **Referência de uso e desempenho** – khoadng e colaboradores do Boorusama. Consultamos o fluxo de prévias, os downloads em lote, as tags favoritas e o bloqueio de tags global e por perfil. [Boorusama](https://github.com/khoadng/Boorusama)
 - **Referência de configurações** – nullxception e colaboradores do BooruSphere. Consultamos o bloqueio de tags, o backup e a restauração. [BooruSphere](https://github.com/nullxception/boorusphere)
 - **Outras referências consultadas** – Bionus e colaboradores do Grabber, pelo fluxo de downloads e pelos nomes de arquivo, e weekanya e colaboradores do Booru, pelos modos de qualidade de imagem e pelo uso de dados no celular. [Grabber](https://github.com/Bionus/imgbrd-grabber) · [Booru](https://github.com/weekanya/Booru)
 

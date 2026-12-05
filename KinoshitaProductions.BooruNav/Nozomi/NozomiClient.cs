@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using KinoshitaProductions.BooruNav.Media;
+using KinoshitaProductions.BooruNav.Boorus;
 
 namespace KinoshitaProductions.BooruNav.Nozomi;
 
@@ -225,8 +226,9 @@ public sealed class NozomiClient : IDisposable
         }
         if (media.Count == 0)
             return null;
-        var tags = new List<string>();
-        foreach (string category in new[] { "general", "artist", "copyright", "character" })
+        var tags = new Dictionary<string, TagCategory>(StringComparer.Ordinal);
+        foreach (var (category, type) in new[] { ("general", TagCategory.General), ("artist", TagCategory.Artist),
+                     ("copyright", TagCategory.Copyright), ("character", TagCategory.Character), ("meta", TagCategory.Metadata) })
         {
             if (!root.TryGetProperty(category, out var group) || group.ValueKind != JsonValueKind.Array)
                 continue;
@@ -234,10 +236,10 @@ public sealed class NozomiClient : IDisposable
             {
                 string? name = StringProperty(tag, "tag");
                 if (!string.IsNullOrWhiteSpace(name))
-                    tags.Add(name);
+                    tags[name] = type;
             }
         }
-        return new NozomiPost(id, media, tags.Distinct().ToArray());
+        return new NozomiPost(id, media, tags.Keys.ToArray()) { TagCategories = tags };
     }
 
     private static string? StringProperty(JsonElement element, string name) =>

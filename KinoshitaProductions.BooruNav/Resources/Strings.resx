@@ -100,6 +100,13 @@
   <data name="Gallery_Ready" xml:space="preserve"><value>Search by tag or leave it blank for recent posts.</value></data>
   <data name="Gallery_Search" xml:space="preserve"><value>Search</value></data>
   <data name="Gallery_SearchTags" xml:space="preserve"><value>Search by tags</value></data>
+  <data name="Gallery_ClearSearch" xml:space="preserve"><value>Clear tags</value></data>
+  <data name="Gallery_ClearSearchShortcut" xml:space="preserve"><value>Clear tags (Ctrl+Z to undo)</value></data>
+  <data name="Gallery_TagCategoryArtist" xml:space="preserve"><value>Artist</value></data>
+  <data name="Gallery_TagCategoryMetadata" xml:space="preserve"><value>Metadata</value></data>
+  <data name="Gallery_TagCategoryCopyright" xml:space="preserve"><value>Copyright</value></data>
+  <data name="Gallery_TagCategoryCharacter" xml:space="preserve"><value>Character</value></data>
+  <data name="Gallery_TagCategoryGeneral" xml:space="preserve"><value>General</value></data>
   <data name="Gallery_SearchHint" xml:space="preserve"><value>E.g. round_glasses landscape</value></data>
   <data name="Gallery_SearchSyntax" xml:space="preserve"><value>Use _ within a tag, as in round_glasses. Separate different tags with spaces.</value></data>
   <data name="Gallery_TagSuggestions" xml:space="preserve"><value>Tag suggestions</value></data>
@@ -185,7 +192,12 @@
   <data name="Library_FavoriteWriteFailed" xml:space="preserve"><value>Could not update favorites. Try again.</value></data>
   <data name="Library_FavoriteReadFailed" xml:space="preserve"><value>Could not read your favorites. Select Favorites again to retry.</value></data>
   <data name="Library_Loading" xml:space="preserve"><value>Loading favorites…</value></data>
-  <data name="Library_Empty" xml:space="preserve"><value>Your favorites appear here. Open a post and press Ctrl+D to add it.</value></data>
+  <data name="Library_Empty" xml:space="preserve"><value>Your favorites appear here. Open a post and use the Favorite button to add it.</value></data>
+  <data name="Library_ChooseFolder" xml:space="preserve"><value>Download folder</value></data>
+  <data name="Library_FolderSelected" xml:space="preserve"><value>Download folder: {0}</value></data>
+  <data name="Library_FolderAccessFailed" xml:space="preserve"><value>Could not use that folder. Choose a folder again.</value></data>
+  <data name="Library_ChooseFolderHint" xml:space="preserve"><value>Choose or create a folder to save your downloads. On Android, confirm access in the system picker.</value></data>
+  <data name="Library_DownloadOptions" xml:space="preserve"><value>Download options</value></data>
   <data name="Library_Count" xml:space="preserve"><value>{0:N0} favorites</value></data>
   <data name="Library_SelectPost" xml:space="preserve"><value>Select a post first.</value></data>
   <data name="Library_SaveTitle" xml:space="preserve"><value>Save original file</value></data>
@@ -239,4 +251,48 @@
   <data name="Bulk_Credentials" xml:space="preserve"><value>Configure API credentials for {0} to continue. {1}</value></data>
   <data name="Bulk_PickUnavailable" xml:space="preserve"><value>This device cannot choose a folder for the batch.</value></data>
   <data name="Bulk_NoRatings" xml:space="preserve"><value>Select at least one rating before downloading.</value></data>
+  <data name="TagBlocks_Title" xml:space="preserve"><value>Blocked tags</value></data>
+  <data name="TagBlocks_Hint" xml:space="preserve"><value>Click a tag to switch between negative (hide), positive (require), and disabled (ignore). Site rules override the same global tags.</value></data>
+  <data name="TagBlocks_Global" xml:space="preserve"><value>All boorus</value></data>
+  <data name="TagBlocks_Site" xml:space="preserve"><value>Only on {0}</value></data>
+  <data name="TagBlocks_Apply" xml:space="preserve"><value>Save and apply</value></data>
+  <data name="TagBlocks_PreviewAdd" xml:space="preserve"><value>Block on this booru</value></data>
+  <data name="TagBlocks_PreviewAddGlobal" xml:space="preserve"><value>Block on all boorus</value></data>
+  <data name="TagBlocks_Invalid" xml:space="preserve"><value>Each tag can start with one minus sign. Use up to 1,000 tags and 32,768 characters per list, with up to 256 characters per tag.</value></data>
+  <data name="TagBlocks_SaveFailed" xml:space="preserve"><value>Could not save the blocked tags. Try again.</value></data>
+  <data name="TagBlocks_ReadFailed" xml:space="preserve"><value>Could not load the blocked tags. Try opening the app again.</value></data>
+  <data name="TagBlocks_PostBlocked" xml:space="preserve"><value>This post does not match your active tag rules.</value></data>
+  <data name="TagBlocks_Scope" xml:space="preserve"><value>Scope</value></data>
+  <data name="TagBlocks_Add" xml:space="preserve"><value>Add</value></data>
+  <data name="TagBlocks_Empty" xml:space="preserve"><value>No tags in this list.</value></data>
+  <data name="TagBlocks_Remove" xml:space="preserve"><value>Remove tag</value></data>
+  <data name="TagBlocks_Negative" xml:space="preserve"><value>Negative</value></data>
+  <data name="TagBlocks_Positive" xml:space="preserve"><value>Positive</value></data>
+  <data name="TagBlocks_Disabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="SearchLibrary_Title" xml:space="preserve"><value>Search library</value></data>
+  <data name="SearchLibrary_Saved" xml:space="preserve"><value>Saved searches</value></data>
+  <data name="SearchLibrary_Recent" xml:space="preserve"><value>Recent searches</value></data>
+  <data name="SearchLibrary_SaveCurrent" xml:space="preserve"><value>Save current search</value></data>
+  <data name="SearchLibrary_RemoveCurrent" xml:space="preserve"><value>Remove current search</value></data>
+  <data name="SearchLibrary_Remove" xml:space="preserve"><value>Remove saved search</value></data>
+  <data name="SearchLibrary_SaveTag" xml:space="preserve"><value>Save this tag</value></data>
+  <data name="SearchLibrary_TagSaved" xml:space="preserve"><value>Tag saved in the search library.</value></data>
+  <data name="SearchLibrary_SavedEmpty" xml:space="preserve"><value>No saved searches for this booru.</value></data>
+  <data name="SearchLibrary_RecentEmpty" xml:space="preserve"><value>No recent searches for this booru.</value></data>
+  <data name="SearchLibrary_HistoryEnabled" xml:space="preserve"><value>Keep search history</value></data>
+  <data name="SearchLibrary_ClearHistory" xml:space="preserve"><value>Clear all search history</value></data>
+  <data name="SearchLibrary_LoadFailed" xml:space="preserve"><value>Could not load the search library.</value></data>
+  <data name="SearchLibrary_SaveFailed" xml:space="preserve"><value>Could not update the search library. Try again.</value></data>
+  <data name="SearchLibrary_Invalid" xml:space="preserve"><value>This search could not be saved. Check its length.</value></data>
+  <data name="DownloadHistory_Title" xml:space="preserve"><value>Download history</value></data>
+  <data name="DownloadHistory_Empty" xml:space="preserve"><value>No downloads in the history yet.</value></data>
+  <data name="DownloadHistory_Clear" xml:space="preserve"><value>Clear history</value></data>
+  <data name="DownloadHistory_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="DownloadHistory_LoadFailed" xml:space="preserve"><value>Could not load the download history.</value></data>
+  <data name="DownloadHistory_Single" xml:space="preserve"><value>Single</value></data>
+  <data name="DownloadHistory_Bulk" xml:space="preserve"><value>Batch</value></data>
+  <data name="DownloadHistory_Succeeded" xml:space="preserve"><value>Completed</value></data>
+  <data name="DownloadHistory_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="DownloadHistory_Canceled" xml:space="preserve"><value>Canceled</value></data>
+  <data name="DownloadHistory_Summary" xml:space="preserve"><value>{0} saved · {1} skipped · {2} failed</value></data>
 </root>

@@ -10,6 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using KinoshitaProductions.BooruNav.Nozomi;
+using KinoshitaProductions.BooruNav.Boorus;
 using Shouldly;
 using Xunit;
 
@@ -17,6 +18,27 @@ namespace KinoshitaProductions.BooruNav.UnitTests;
 
 public class NozomiClientTests
 {
+    [Fact]
+    public async Task Tag_categories_survive_metadata_parsing()
+    {
+        using var http = new HttpClient(new FixtureHandler
+        {
+            Metadata = """
+                {"imageurls":[{"dataid":"abcdef","type":"png"}],
+                 "general":[{"tag":"landscape"}],"artist":[{"tag":"artist_name"}],
+                 "copyright":[{"tag":"work"}],"character":[{"tag":"alice"}],"meta":[{"tag":"highres"}]}
+                """
+        });
+        using var client = new NozomiClient(http);
+        var page = await client.SearchAsync("", 0, 1, TestContext.Current.CancellationToken);
+        var post = page.Posts.Single();
+        post.Tags.Count.ShouldBe(5);
+        post.TagCategories["artist_name"].ShouldBe(TagCategory.Artist);
+        post.TagCategories["highres"].ShouldBe(TagCategory.Metadata);
+        post.TagCategories["alice"].ShouldBe(TagCategory.Character);
+        post.TagCategories["work"].ShouldBe(TagCategory.Copyright);
+        post.TagCategories["landscape"].ShouldBe(TagCategory.General);
+    }
     [Fact]
     public async Task Paging_uses_big_endian_ids_and_cdn_paths_and_preserves_order()
     {

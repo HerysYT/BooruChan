@@ -28,6 +28,7 @@ public partial class MainViewModel
     [ObservableProperty] private double _downloadProgress;
     [ObservableProperty] private bool _downloadIndeterminate;
     [ObservableProperty] private bool _canShowDownloadFolder;
+    [ObservableProperty] private string? _downloadFolderName;
 
     public bool IsSelectedFavorite => SelectedPost is { } post && _favoriteIds.Contains((post.SiteId, post.Id));
     public string FavoriteAction => _text.Get(IsSelectedFavorite ? "Library_RemoveFavorite" : "Library_AddFavorite");
@@ -114,6 +115,7 @@ public partial class MainViewModel
         await _favoritesGate.WaitAsync();
         try
         {
+            await InitializeTagBlocksAsync();
             ApplyFavorites(await _favorites.ListAsync());
         }
         catch (Exception ex)
@@ -200,11 +202,12 @@ public partial class MainViewModel
     {
         if (_favoritesReadFailed)
             return _text.Get("Library_FavoriteReadFailed");
-        if (_favoriteTiles.Count == 0)
+        var count = _favoriteTiles.Count(tile => !IsPostBlocked(tile.Post));
+        if (count == 0)
             return _text.Get("Library_Empty");
-        if (_favoriteTiles.Count == 1)
+        if (count == 1)
             return _text.Get("Library_One");
-        return string.Format(_text.CurrentLanguage, _text.Get("Library_Count"), _favoriteTiles.Count);
+        return string.Format(_text.CurrentLanguage, _text.Get("Library_Count"), count);
     }
 
     private void NotifyFavoriteSelection()

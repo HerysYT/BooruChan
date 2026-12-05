@@ -84,7 +84,7 @@ public sealed class DocumentDownloadTests
     private static Task<BulkDownloadOutcome> SaveAsync(MediaDownloader downloader, IStorageFolder folder)
     {
         var url = new Uri("https://fixture.invalid/video.webm");
-        var media = new NozomiMedia(url, url, url, true, 1, 1, "webm");
+        var media = new NozomiMedia(url, url, url, true, 1, 1, "webm") { HasOriginal = true };
         var item = new BulkMediaItem(new NozomiPost(1, [media], []), media, null);
         var method = typeof(MainView).GetMethod("SaveBulkItemAsync", BindingFlags.NonPublic | BindingFlags.Static)!;
         return (Task<BulkDownloadOutcome>)method.Invoke(null,

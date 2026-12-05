@@ -1,0 +1,218 @@
+using System.Net;
+using System.Text;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using KinoshitaProductions.BooruNav.Boorus;
+using KinoshitaProductions.BooruNav.Localization;
+using KinoshitaProductions.BooruNav.Nozomi;
+using KinoshitaProductions.BooruNav.ViewModels;
+using KinoshitaProductions.BooruNav.Views;
+using Shouldly;
+using Xunit;
+
+namespace KinoshitaProductions.BooruNav.UiTests;
+
+public class BooruEditorTests
+{
+    [AvaloniaFact]
+    public async Task New_booru_detects_a_public_api_and_saves_from_just_the_domain()
+    {
+        foreach (var engine in new[] { BooruEngine.Dapi, BooruEngine.Danbooru })
+        {
+            using var fixture = new EditorFixture(engine);
+            var model = fixture.CreateModel();
+            var view = new MainView { DataContext = model };
+            var owner = new Window { Width = 1100, Height = 760, Content = view };
+            owner.Show();
+            try
+            {
+                var editor = await OpenEditorAsync(view, owner);
+                FindEditorControl<ComboBox>(editor, "BooruEngineInput").ShouldNotBeNull().SelectedIndex.ShouldBe(0);
+                FindEditorControl<Expander>(editor, "BooruAuthenticationOptions").ShouldNotBeNull().IsExpanded.ShouldBeFalse();
+                FindEditorControl<TextBox>(editor, "BooruUserInput").ShouldNotBeNull().Text.ShouldBeNullOrEmpty();
+                FindEditorControl<TextBox>(editor, "BooruKeyInput").ShouldNotBeNull().Text.ShouldBeNullOrEmpty();
+                FindEditorControl<TextBox>(editor, "BooruAddressInput").ShouldNotBeNull().Text = "public.example";
+                Click(FindEditorControl<Button>(editor, "BooruSaveButton").ShouldNotBeNull());
+
+                await UntilAsync(() => model.ActiveSite.Id == "https://public.example/" && !model.IsLoading);
+                owner.OwnedWindows.ShouldBeEmpty();
+                model.ActiveSite.Engine.ShouldBe(engine);
+                model.ActiveSite.Name.ShouldBe("public.example");
+                model.ActiveSite.UserId.ShouldBeNullOrEmpty();
+                model.ActiveSite.ApiKey.ShouldBeNullOrEmpty();
+                model.RequiresCredentials.ShouldBeFalse();
+                fixture.Transport.Requests.ShouldNotBeEmpty();
+                fixture.Transport.Requests.All(request => request.Uri.Scheme == Uri.UriSchemeHttps && !request.HasAuthorization &&
+                    !request.Uri.Query.Contains("api_key", StringComparison.OrdinalIgnoreCase) &&
+                    !request.Uri.Query.Contains("user_id", StringComparison.OrdinalIgnoreCase)).ShouldBeTrue();
+            }
+            finally
+            {
+                foreach (var child in owner.OwnedWindows.ToArray()) child.Close();
+                owner.Close();
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Built_in_domain_shows_which_booru_is_already_in_the_list()
+    {
+        using var fixture = new EditorFixture(BooruEngine.Dapi);
+        var model = fixture.CreateModel();
+        var view = new MainView { DataContext = model };
+        var owner = new Window { Width = 1100, Height = 760, Content = view };
+        owner.Show();
+        try
+        {
+            var editor = await OpenEditorAsync(view, owner);
+            FindEditorControl<TextBox>(editor, "BooruAddressInput").ShouldNotBeNull().Text = "gelbooru.com";
+            Click(FindEditorControl<Button>(editor, "BooruSaveButton").ShouldNotBeNull());
+
+            editor.IsVisible.ShouldBeTrue();
+            FindEditorControl<TextBlock>(editor, "BooruEditorStatus").ShouldNotBeNull().Text.ShouldNotBeNull().ShouldContain("Gelbooru");
+            model.Sites.Count(site => site.Id == BooruSite.Gelbooru.Id).ShouldBe(1);
+            fixture.Transport.Requests.ShouldNotContain(request => request.Uri.Host == "gelbooru.com");
+        }
+        finally
+        {
+            foreach (var child in owner.OwnedWindows.ToArray()) child.Close();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_protected_api_reveals_optional_authentication_and_can_be_saved_without_a_key()
+    {
+        using var fixture = new EditorFixture(BooruEngine.Dapi, requiresCredentials: true);
+        var model = fixture.CreateModel();
+        var view = new MainView { DataContext = model };
+        var owner = new Window { Width = 1100, Height = 760, Content = view };
+        owner.Show();
+        try
+        {
+            var editor = await OpenEditorAsync(view, owner);
+            FindEditorControl<TextBox>(editor, "BooruAddressInput").ShouldNotBeNull().Text = "https://public.example/";
+            Click(FindEditorControl<Button>(editor, "BooruTestButton").ShouldNotBeNull());
+            var auth = FindEditorControl<Expander>(editor, "BooruAuthenticationOptions").ShouldNotBeNull();
+            await UntilAsync(() => auth.IsExpanded && FindEditorControl<Button>(editor, "BooruTestButton")!.IsEnabled);
+            FindEditorControl<TextBlock>(editor, "BooruEditorStatus").ShouldNotBeNull().Text.ShouldNotBeNullOrWhiteSpace();
+            model.Sites.ShouldNotContain(site => site.Id == "https://public.example/");
+
+            Click(FindEditorControl<Button>(editor, "BooruSaveButton").ShouldNotBeNull());
+            await UntilAsync(() => model.ActiveSite.Id == "https://public.example/" && !model.IsLoading);
+            model.ActiveSite.Engine.ShouldBe(BooruEngine.Dapi);
+            model.ActiveSite.ApiKey.ShouldBeNullOrEmpty();
+            model.RequiresCredentials.ShouldBeTrue();
+            owner.OwnedWindows.ShouldBeEmpty();
+        }
+        finally
+        {
+            foreach (var child in owner.OwnedWindows.ToArray()) child.Close();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task An_unrecognized_site_keeps_the_editor_open_and_exposes_manual_api_options()
+    {
+        using var fixture = new EditorFixture(null);
+        var model = fixture.CreateModel();
+        var view = new MainView { DataContext = model };
+        var owner = new Window { Width = 1100, Height = 760, Content = view };
+        owner.Show();
+        try
+        {
+            var editor = await OpenEditorAsync(view, owner);
+            FindEditorControl<TextBox>(editor, "BooruAddressInput").ShouldNotBeNull().Text = "https://public.example/";
+            Click(FindEditorControl<Button>(editor, "BooruSaveButton").ShouldNotBeNull());
+            var options = FindEditorControl<Expander>(editor, "BooruApiOptions").ShouldNotBeNull();
+            await UntilAsync(() => options.IsExpanded && FindEditorControl<Button>(editor, "BooruSaveButton")!.IsEnabled);
+            editor.IsVisible.ShouldBeTrue();
+            model.Sites.ShouldNotContain(site => site.Id == "https://public.example/");
+            FindEditorControl<TextBlock>(editor, "BooruEditorStatus").ShouldNotBeNull().Text.ShouldNotBeNullOrWhiteSpace();
+            FindEditorControl<ComboBox>(editor, "BooruEngineInput").ShouldNotBeNull().SelectedIndex.ShouldBe(0);
+        }
+        finally
+        {
+            foreach (var child in owner.OwnedWindows.ToArray()) child.Close();
+            owner.Close();
+        }
+    }
+
+    private static T FindEditorControl<T>(Window editor, string name) where T : Control =>
+        editor.GetLogicalDescendants().OfType<T>().Single(control => control.Name == name);
+
+    private static async Task<Window> OpenEditorAsync(MainView view, Window owner)
+    {
+        Click(view.FindControl<Button>("AddBooruButton").ShouldNotBeNull());
+        await UntilAsync(() => owner.OwnedWindows.Count > 0);
+        return owner.OwnedWindows.Single();
+    }
+
+    private static void Click(Button button)
+    {
+        Dispatcher.UIThread.RunJobs();
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static async Task UntilAsync(Func<bool> ready)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(5));
+        while (!ready())
+            await Task.Delay(10, deadline.Token);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private sealed class EditorFixture : IDisposable
+    {
+        private readonly HttpClient _http;
+        private readonly NozomiClient _nozomi;
+        public DemoTransport Transport { get; }
+
+        public EditorFixture(BooruEngine? engine, bool requiresCredentials = false)
+        {
+            Transport = new DemoTransport(engine, requiresCredentials);
+            _http = new HttpClient(Transport);
+            _nozomi = new NozomiClient(_http);
+        }
+
+        public MainViewModel CreateModel() => new(_nozomi, LocalizationService.Instance,
+            remote: new RemoteBooruClient(_http));
+
+        public void Dispose()
+        {
+            _nozomi.Dispose();
+            _http.Dispose();
+        }
+    }
+
+    private sealed record CapturedRequest(Uri Uri, bool HasAuthorization);
+
+    private sealed class DemoTransport(BooruEngine? engine, bool requiresCredentials) : HttpMessageHandler
+    {
+        public List<CapturedRequest> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var uri = request.RequestUri!;
+            Requests.Add(new CapturedRequest(uri, request.Headers.Authorization is not null));
+            var matchingEndpoint = engine == BooruEngine.Dapi ? uri.AbsolutePath.EndsWith("/index.php", StringComparison.Ordinal)
+                : engine == BooruEngine.Danbooru && uri.AbsolutePath.EndsWith("/posts.json", StringComparison.Ordinal);
+            if (!matchingEndpoint)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("<html><body>Gallery website</body></html>", Encoding.UTF8, "text/html")
+                });
+
+            return Task.FromResult(new HttpResponseMessage(requiresCredentials ? HttpStatusCode.Unauthorized : HttpStatusCode.OK)
+            {
+                Content = new StringContent(requiresCredentials ? "{\"message\":\"API key required\"}" : "[]", Encoding.UTF8, "application/json")
+            });
+        }
+    }
+}

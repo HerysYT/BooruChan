@@ -41,8 +41,20 @@ public sealed partial class RemoteBooruClient(HttpClient client)
             .ConfigureAwait(false);
     }
 
-    public async Task<NozomiPage> SearchAsync(BooruSite site, string query, int page, int pageSize,
+    public Task<NozomiPage> SearchAsync(BooruSite site, string query, int page, int pageSize,
         ContentRatingFilter selection, CancellationToken cancellationToken = default)
+        => SearchCoreAsync(site, query, page, pageSize, selection, null, cancellationToken);
+
+    public async Task<NozomiPost?> GetPostAsync(BooruSite site, uint id, CancellationToken cancellationToken = default)
+    {
+        if (id == 0) throw new ArgumentOutOfRangeException(nameof(id));
+        var result = await SearchCoreAsync(site, "", 0, 1, ContentRatings.Available(site), id, cancellationToken)
+            .ConfigureAwait(false);
+        return result.Posts.FirstOrDefault(post => post.Id == id);
+    }
+
+    private async Task<NozomiPage> SearchCoreAsync(BooruSite site, string query, int page, int pageSize,
+        ContentRatingFilter selection, uint? postId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(site);
         if (page < 0 || page == int.MaxValue)
@@ -63,7 +75,9 @@ public sealed partial class RemoteBooruClient(HttpClient client)
         bool hasKey = !string.IsNullOrWhiteSpace(site.ApiKey);
         if (hasUser != hasKey)
             throw new BooruAuthenticationException();
-        var filteredQuery = ContentRatings.Apply(site, query, selection);
+        var filteredQuery = postId is { } id && site.Engine == BooruEngine.Danbooru
+            ? "id:" + id.ToString(CultureInfo.InvariantCulture)
+            : ContentRatings.Apply(site, query, selection);
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(40));
@@ -78,6 +92,8 @@ public sealed partial class RemoteBooruClient(HttpClient client)
             endpoint = "index.php";
             parameters.AddRange([new("page", "dapi"), new("s", "post"), new("q", "index"),
                 new("json", "1"), new("pid", page.ToString(CultureInfo.InvariantCulture))]);
+            if (postId.HasValue)
+                parameters.Add(new("id", postId.Value.ToString(CultureInfo.InvariantCulture)));
             if (hasUser)
                 parameters.AddRange([new("user_id", site.UserId!), new("api_key", site.ApiKey!)]);
         }
@@ -272,7 +288,8 @@ public sealed partial class RemoteBooruClient(HttpClient client)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
         if (!uint.TryParse(Value("id", "post_id"), NumberStyles.None, CultureInfo.InvariantCulture, out uint id) || id == 0)
             return null;
-        Uri? file = MediaUri(baseUri, Value("file_url", "fileUrl", "original_url", "url"));
+        Uri? file = new[] { "original_url", "file_url", "fileUrl" }
+            .Select(name => MediaUri(baseUri, Value(name))).FirstOrDefault(uri => uri is not null);
         Uri? sample = MediaUri(baseUri, Value("sample_url", "large_file_url", "sampleUrl"));
         Uri? thumbnail = MediaUri(baseUri, Value("preview_url", "preview_file_url", "thumbnail_url", "thumb_url", "previewUrl"));
         if (file is null && Value("directory") is { } directory && Value("image") is { } image &&
@@ -286,8 +303,10 @@ public sealed partial class RemoteBooruClient(HttpClient client)
         file ??= sample ?? thumbnail;
         if (file is null)
             return null;
-        string extension = ((hasOriginal ? Value("file_ext", "file_extension", "ext") : null) ??
-            Path.GetExtension(file.AbsolutePath).TrimStart('.')).ToLowerInvariant();
+        string extension = Path.GetExtension(file.AbsolutePath).TrimStart('.').ToLowerInvariant();
+        if (extension is not ("jpg" or "jpeg" or "png" or "gif" or "webp" or "avif" or "bmp" or
+            "webm" or "mp4" or "m4v" or "mov" or "mkv" or "ogv" or "avi"))
+            extension = (hasOriginal ? Value("file_ext", "file_extension", "ext") : null)?.ToLowerInvariant() ?? extension;
         bool video = extension is "webm" or "mp4" or "m4v" or "mov" or "mkv" or "ogv" or "avi";
         if (!video && extension is not ("jpg" or "jpeg" or "png" or "gif" or "webp" or "avif" or "bmp"))
             return null;
@@ -305,7 +324,7 @@ public sealed partial class RemoteBooruClient(HttpClient client)
                 categories[tag] = category;
         }
         tags = tags.Concat(categories.Keys).Distinct(StringComparer.Ordinal).ToArray();
-        var media = new NozomiMedia(thumbnail, preview, file, video, width, height, extension);
+        var media = new NozomiMedia(thumbnail, preview, file, video, width, height, extension) { HasOriginal = hasOriginal };
         return new NozomiPost(id, [media], tags)
         {
             SiteId = site.Id,

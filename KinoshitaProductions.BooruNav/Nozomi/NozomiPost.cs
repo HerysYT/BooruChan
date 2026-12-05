@@ -5,7 +5,11 @@ using KinoshitaProductions.BooruNav.Boorus;
 namespace KinoshitaProductions.BooruNav.Nozomi;
 
 public sealed record NozomiMedia(Uri ThumbnailUrl, Uri PreviewUrl, Uri MediaUrl,
-    bool IsVideo, int Width, int Height, string Extension);
+    bool IsVideo, int Width, int Height, string Extension)
+{
+    // Missing on older favorites. Refresh their metadata before trusting the download URL.
+    public bool? HasOriginal { get; init; }
+}
 
 public sealed record NozomiPost(uint Id, IReadOnlyList<NozomiMedia> MediaItems, IReadOnlyList<string> Tags)
 {

@@ -87,6 +87,7 @@ public class MobilePreviewTests
 
             model.ShowPreview(model.Rows[0].Tiles[0].Post);
             Dispatcher.UIThread.RunJobs();
+            Click(view.FindControl<Button>("PostTagsButton").ShouldNotBeNull());
             var chips = view.FindControl<ItemsControl>("PreviewTags").ShouldNotBeNull();
             var chip = chips.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("tag"));
             var menu = chip.ContextMenu.ShouldNotBeNull();
@@ -206,7 +207,6 @@ public class MobilePreviewTests
             var download = view.FindControl<Button>("DownloadButton").ShouldNotBeNull();
             var favorite = view.FindControl<Button>("FavoriteButton").ShouldNotBeNull();
             var options = view.FindControl<Button>("PreviewOptionsButton").ShouldNotBeNull();
-            var oldSaveAs = view.FindControl<Button>("SaveAsButton").ShouldNotBeNull();
             var image = view.FindControl<Border>("PreviewImageSurface").ShouldNotBeNull();
 
             model.ShowPreview(multiImagePost);
@@ -215,15 +215,24 @@ public class MobilePreviewTests
             ToolTip.GetTip(download).ShouldBeNull();
             ToolTip.GetTip(favorite).ShouldBeNull();
             options.IsVisible.ShouldBeTrue();
-            oldSaveAs.IsVisible.ShouldBeFalse();
             download.Bounds.Height.ShouldBeGreaterThanOrEqualTo(44);
             favorite.Bounds.Height.ShouldBeGreaterThanOrEqualTo(44);
             image.Bounds.Height.ShouldBeGreaterThan(150);
+            view.FindControl<Button>("PostTagsButton").ShouldNotBeNull()
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
             var tags = view.FindControl<ItemsControl>("PreviewTags").ShouldNotBeNull();
             var chips = tags.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("tag")).ToArray();
             chips.Select(chip => chip.DataContext.ShouldBeOfType<PostTagViewModel>().Name)
                 .ShouldBe(["artist_name", "highres", "blue_sky"]);
             chips.Select(chip => chip.Foreground).Distinct().Count().ShouldBe(3);
+
+            // Finish the unchanged tag draft before exercising the image swipe surface.
+            view.FindControl<Button>("ApplyPostTagsButton").ShouldNotBeNull()
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            model.ShowPreview(multiImagePost);
+            Dispatcher.UIThread.RunJobs();
 
             image.GestureRecognizers.OfType<SwipeGestureRecognizer>().Single().IsMouseEnabled = true;
             var center = image.TranslatePoint(new Point(image.Bounds.Width / 2, image.Bounds.Height / 2), window)

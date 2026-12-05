@@ -142,9 +142,15 @@
   <data name="Booru_Settings" xml:space="preserve"><value>Configurar booru</value></data>
   <data name="Booru_SettingsShort" xml:space="preserve"><value>Configurar</value></data>
   <data name="Booru_Connect" xml:space="preserve"><value>Configurar acceso</value></data>
-  <data name="Booru_Name" xml:space="preserve"><value>Nombre</value></data>
-  <data name="Booru_Address" xml:space="preserve"><value>Dirección del sitio</value></data>
+  <data name="Booru_NameOptional" xml:space="preserve"><value>Nombre (opcional)</value></data>
+  <data name="Booru_Address" xml:space="preserve"><value>Dominio o dirección del sitio</value></data>
   <data name="Booru_Engine" xml:space="preserve"><value>Tipo de API</value></data>
+  <data name="Booru_ApiAuto" xml:space="preserve"><value>Automático</value></data>
+  <data name="Booru_ApiDetecting" xml:space="preserve"><value>Detectando la API del sitio…</value></data>
+  <data name="Booru_ApiUnknown" xml:space="preserve"><value>No se pudo identificar la API. Revisa la dirección o elige el tipo manualmente.</value></data>
+  <data name="Booru_ApiUnavailable" xml:space="preserve"><value>La API no respondió. Inténtalo de nuevo o elige el tipo manualmente.</value></data>
+  <data name="Booru_UserOrId" xml:space="preserve"><value>Usuario o ID</value></data>
+  <data name="Booru_UseSeparateCredentials" xml:space="preserve"><value>Para este sitio, escribe el usuario y la clave de la API en los campos separados.</value></data>
   <data name="Booru_Dapi" xml:space="preserve"><value>Gelbooru / Safebooru (DAPI)</value></data>
   <data name="Booru_UserId" xml:space="preserve"><value>ID de usuario</value></data>
   <data name="Booru_Login" xml:space="preserve"><value>Nombre de usuario</value></data>
@@ -159,9 +165,9 @@
   <data name="Booru_Testing" xml:space="preserve"><value>Probando conexión…</value></data>
   <data name="Booru_TestOk" xml:space="preserve"><value>Conexión correcta.</value></data>
   <data name="Booru_TestFailed" xml:space="preserve"><value>No se pudieron leer publicaciones. Revisa la dirección y el tipo de API.</value></data>
-  <data name="Booru_InvalidSite" xml:space="preserve"><value>Escribe un nombre y una dirección HTTPS válida.</value></data>
+  <data name="Booru_InvalidSite" xml:space="preserve"><value>Escribe un dominio válido, como ejemplo.org.</value></data>
   <data name="Booru_AddressChanged" xml:space="preserve"><value>Cambió la dirección. Ingresa las credenciales si el sitio nuevo las solicita.</value></data>
-  <data name="Booru_Duplicate" xml:space="preserve"><value>Esta dirección ya está en tu lista.</value></data>
+  <data name="Booru_Duplicate" xml:space="preserve"><value>{0} ya está en tu lista. Selecciónalo en el menú de boorus.</value></data>
   <data name="Booru_BothCredentials" xml:space="preserve"><value>Completa los dos campos de credenciales o déjalos en blanco.</value></data>
   <data name="Booru_SignInRequired" xml:space="preserve"><value>{0} requiere credenciales de API válidas.</value></data>
   <data name="Booru_CatalogReadFailed" xml:space="preserve"><value>No se pudieron leer los boorus guardados. Se conservó el archivo original.</value></data>
@@ -202,6 +208,7 @@
   <data name="Library_SelectPost" xml:space="preserve"><value>Selecciona una publicación primero.</value></data>
   <data name="Library_SaveTitle" xml:space="preserve"><value>Guardar archivo original</value></data>
   <data name="Library_Downloading" xml:space="preserve"><value>Descargando original…</value></data>
+  <data name="Library_OriginalUnavailable" xml:space="preserve"><value>El booru no proporcionó el archivo original.</value></data>
   <data name="Library_DownloadSaved" xml:space="preserve"><value>Se guardó {0}</value></data>
   <data name="Library_DownloadCanceled" xml:space="preserve"><value>Descarga cancelada.</value></data>
   <data name="Library_DownloadFailed" xml:space="preserve"><value>Falló la descarga. Revisa la conexión y el destino e inténtalo de nuevo.</value></data>
@@ -234,9 +241,18 @@
   <data name="Gallery_ContinueSearch" xml:space="preserve"><value>Continuar búsqueda</value></data>
   <data name="Bulk_Title" xml:space="preserve"><value>Descarga en lote</value></data>
   <data name="Bulk_Select" xml:space="preserve"><value>Seleccionar publicaciones</value></data>
-  <data name="Bulk_EndSelection" xml:space="preserve"><value>Terminar selección</value></data>
+  <data name="Bulk_EndSelection" xml:space="preserve"><value>Cancelar selección</value></data>
   <data name="Bulk_SelectLoaded" xml:space="preserve"><value>Seleccionar publicaciones cargadas</value></data>
   <data name="Bulk_DownloadSelected" xml:space="preserve"><value>Descargar seleccionados</value></data>
+  <data name="Bulk_SelectionCount" xml:space="preserve"><value>Selección</value></data>
+  <data name="Bulk_ConfirmSelection" xml:space="preserve"><value>¿Descargar las publicaciones seleccionadas?</value></data>
+  <data name="Gallery_PostTags" xml:space="preserve"><value>Etiquetas</value></data>
+  <data name="Gallery_PostTagsApply" xml:space="preserve"><value>Aplicar etiquetas y volver</value></data>
+  <data name="Gallery_PostTagsEmpty" xml:space="preserve"><value>Esta publicación no tiene etiquetas.</value></data>
+  <data name="Gallery_PostTagsFailed" xml:space="preserve"><value>No se pudieron aplicar los cambios. Inténtalo de nuevo.</value></data>
+  <data name="Gallery_PostTagInclude" xml:space="preserve"><value>En la búsqueda</value></data>
+  <data name="Gallery_PostTagBlock" xml:space="preserve"><value>Bloqueada</value></data>
+  <data name="Gallery_PostTagNeutral" xml:space="preserve"><value>Neutra</value></data>
   <data name="Bulk_Tags" xml:space="preserve"><value>Etiquetas de este lote</value></data>
   <data name="Bulk_QueryHint" xml:space="preserve"><value>Separa etiquetas con espacios. Usa guiones bajos dentro de etiquetas compuestas. Se aplican el sitio y las clasificaciones actuales.</value></data>
   <data name="Bulk_DownloadTags" xml:space="preserve"><value>Descargar todos los resultados</value></data>

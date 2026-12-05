@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -7,6 +8,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using KinoshitaProductions.BooruNav.Boorus;
 using KinoshitaProductions.BooruNav.Gallery;
 using KinoshitaProductions.BooruNav.Localization;
 using KinoshitaProductions.BooruNav.Media;
@@ -49,8 +51,8 @@ public partial class MainView
             return;
         }
 
-        var fileName = DownloadFileName(post, media, model.HasMultipleMedia ? model.MediaNumber : null);
-        var extension = Path.GetExtension(fileName);
+        var mediaNumber = model.HasMultipleMedia ? model.MediaNumber : (int?)null;
+        var sites = model.Sites.ToArray();
         using var cancellation = new CancellationTokenSource();
         _downloadCancellation = cancellation;
         IStorageFile? chosen = null;
@@ -59,9 +61,19 @@ public partial class MainView
         var createdDocument = false;
         var documentSaved = false;
         DownloadHistoryOutcome? historyOutcome = null;
-        var historyName = fileName;
+        var historyName = "";
         try
         {
+            if (media.HasOriginal is null)
+            {
+                model.IsDownloading = true;
+                model.DownloadIndeterminate = true;
+                model.ActionMessage = text.Get("Library_Downloading");
+            }
+            media = await ResolveOriginalMediaAsync(post, media, sites, cancellation.Token);
+            var fileName = DownloadFileName(post, media, mediaNumber);
+            var extension = Path.GetExtension(fileName);
+            historyName = fileName;
             var needsPicker = chooseLocation;
             string? path;
             if (UsesDocumentDownloadFolder && !chooseLocation)
@@ -175,6 +187,10 @@ public partial class MainView
         {
             if (historyOutcome is not null) historyOutcome = DownloadHistoryOutcome.Canceled;
             model.ActionMessage = text.Get("Library_DownloadCanceled");
+        }
+        catch (OriginalMediaUnavailableException)
+        {
+            model.ActionMessage = text.Get("Library_OriginalUnavailable");
         }
         catch (UnauthorizedAccessException)
         {
@@ -330,11 +346,41 @@ public partial class MainView
     private static async Task SaveMediaFileAsync(MediaDownloader downloader, NozomiMedia media, string path,
         IProgress<double?>? progress, CancellationToken token, bool overwrite)
     {
+        if (media.HasOriginal != true)
+            throw new OriginalMediaUnavailableException();
         using var cached = media.IsVideo ? null : App.Services?.GetService<ImageLoader>()?.TryOpenCachedPreview(media.MediaUrl);
         if (cached is not null)
             await downloader.SaveCachedAsync(cached, path, progress, token, overwrite).ConfigureAwait(false);
         else
             await downloader.DownloadAsync(media.MediaUrl, path, progress, token, overwrite).ConfigureAwait(false);
+    }
+
+    private static async Task<NozomiMedia> ResolveOriginalMediaAsync(NozomiPost post, NozomiMedia media,
+        IReadOnlyList<BooruSite> sites, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (media.HasOriginal == true) return media;
+        if (media.HasOriginal == false) throw new OriginalMediaUnavailableException();
+        var site = sites.FirstOrDefault(source => source.Id == post.SiteId);
+        if (site is null) throw new OriginalMediaUnavailableException();
+        var refreshed = site.Engine == BooruEngine.Nozomi
+            ? await (App.Services?.GetService<NozomiClient>()?.GetPostAsync(post.Id, token)
+                ?? Task.FromResult<NozomiPost?>(null)).ConfigureAwait(false)
+            : await (App.Services?.GetService<RemoteBooruClient>()?.GetPostAsync(site, post.Id, token)
+                ?? Task.FromResult<NozomiPost?>(null)).ConfigureAwait(false);
+        // Match the saved item even if the source reordered a multi-image post.
+        var original = refreshed?.MediaItems.FirstOrDefault(item =>
+            item.MediaUrl == media.MediaUrl || item.ThumbnailUrl == media.ThumbnailUrl);
+        if (original is null && post.MediaItems.Count == 1 && refreshed?.MediaItems.Count == 1)
+            original = refreshed.MediaItems[0];
+        if (original is not { HasOriginal: true })
+            throw new OriginalMediaUnavailableException();
+        return original;
+    }
+
+    private sealed class OriginalMediaUnavailableException : IOException
+    {
+        public OriginalMediaUnavailableException() : base("The source did not provide the original media.") { }
     }
 
     private static string NextAvailablePath(string folder, string fileName)

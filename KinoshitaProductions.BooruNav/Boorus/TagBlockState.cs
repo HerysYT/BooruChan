@@ -108,6 +108,8 @@ public sealed class TagBlockState
         .Where(rule => rule.Mode == TagRuleMode.Negative).Select(rule => rule.Tag).ToArray();
 
     public int CountFor(string siteId) => (_siteFilters.GetValueOrDefault(siteId) ?? _globalFilter).Count;
+    internal TagRule? GetEffectiveRule(string siteId, string tag) =>
+        (_sites.TryGetValue(siteId, out var rules) ? rules.GetValueOrDefault(tag) : null) ?? _global.GetValueOrDefault(tag);
     public bool IsBlocked(NozomiPost post) => (_siteFilters.GetValueOrDefault(post.SiteId) ?? _globalFilter).IsBlocked(post);
 
     internal Dictionary<string, TagRule[]> ExportRuleSites() => _sites.ToDictionary(pair => pair.Key,

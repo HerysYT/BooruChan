@@ -54,6 +54,7 @@ public class NozomiClientTests
         page.HasMore.ShouldBeTrue();
         page.Posts[0].ThumbnailUrl.AbsoluteUri.ShouldBe("https://qtn.gold-usergeneratedcontent.net/f/de/abcdef.png.webp");
         page.Posts[0].MediaUrl.AbsoluteUri.ShouldBe("https://w.gold-usergeneratedcontent.net/f/de/abcdef.webp");
+        page.Posts[0].MediaItems[0].HasOriginal.ShouldBe(true);
         page.Posts[0].Width.ShouldBe(320);
         page.Posts[0].Tags.ShouldContain("landscape");
         handler.Paths.ShouldContain("/post/4/12/124.json");

@@ -18,6 +18,46 @@ public sealed class RemoteBooruClientTests
     private static readonly BooruSite Dapi = new("Fixture", new Uri("https://fixture.invalid/booru/"), BooruEngine.Dapi);
 
     [Fact]
+    public async Task Display_only_posts_keep_the_preview_and_explicitly_lack_an_original()
+    {
+        using var handler = new FixtureHandler("""
+            [{"id":42,"sample_url":"/sample.jpg","preview_url":"/thumb.jpg","file_ext":"png","width":640,"height":480}]
+            """);
+        using var http = new HttpClient(handler);
+        var media = (await new RemoteBooruClient(http).SearchAsync(Dapi, "", 0, 30, Token)).Posts.Single().MediaItems.Single();
+        media.HasOriginal.ShouldBe(false);
+        media.PreviewUrl.AbsolutePath.ShouldBe("/sample.jpg");
+        media.Extension.ShouldBe("jpg");
+    }
+
+    [Theory]
+    [InlineData(BooruEngine.Dapi)]
+    [InlineData(BooruEngine.Danbooru)]
+    public async Task Exact_post_refresh_uses_the_original_field_and_preserves_its_actual_extension(BooruEngine engine)
+    {
+        using var handler = new FixtureHandler("""
+            [{"id":42,"original_url":"/original.gif","file_url":"/display.jpg","file_ext":"jpg","sample_url":"/sample.jpg","preview_url":"/thumb.jpg"}]
+            """);
+        using var http = new HttpClient(handler);
+        var post = await new RemoteBooruClient(http).GetPostAsync(Dapi with { Engine = engine }, 42, Token);
+        var media = post.ShouldNotBeNull().MediaItems.Single();
+        media.HasOriginal.ShouldBe(true);
+        media.MediaUrl.AbsolutePath.ShouldBe("/original.gif");
+        media.Extension.ShouldBe("gif");
+        media.PreviewUrl.AbsolutePath.ShouldBe("/sample.jpg");
+        if (engine == BooruEngine.Dapi) handler.Url!.Query.ShouldContain("&id=42");
+        else handler.Url!.Query.ShouldContain("tags=id%3A42");
+    }
+
+    [Fact]
+    public async Task Exact_post_refresh_rejects_a_server_ignoring_the_requested_id()
+    {
+        using var handler = new FixtureHandler("""[{"id":41,"file_url":"/other.png"}]""");
+        using var http = new HttpClient(handler);
+        (await new RemoteBooruClient(http).GetPostAsync(Dapi, 42, Token)).ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Categorized_post_tags_are_retained_without_separate_requests()
     {
         using var handler = new FixtureHandler("""

@@ -142,9 +142,15 @@
   <data name="Booru_Settings" xml:space="preserve"><value>Booru settings</value></data>
   <data name="Booru_SettingsShort" xml:space="preserve"><value>Settings</value></data>
   <data name="Booru_Connect" xml:space="preserve"><value>Set up access</value></data>
-  <data name="Booru_Name" xml:space="preserve"><value>Name</value></data>
-  <data name="Booru_Address" xml:space="preserve"><value>Site address</value></data>
+  <data name="Booru_NameOptional" xml:space="preserve"><value>Name (optional)</value></data>
+  <data name="Booru_Address" xml:space="preserve"><value>Site domain or address</value></data>
   <data name="Booru_Engine" xml:space="preserve"><value>API type</value></data>
+  <data name="Booru_ApiAuto" xml:space="preserve"><value>Automatic</value></data>
+  <data name="Booru_ApiDetecting" xml:space="preserve"><value>Detecting the site's API…</value></data>
+  <data name="Booru_ApiUnknown" xml:space="preserve"><value>Could not recognize the API. Check the address or choose the type manually.</value></data>
+  <data name="Booru_ApiUnavailable" xml:space="preserve"><value>The API did not respond. Try again or choose the type manually.</value></data>
+  <data name="Booru_UserOrId" xml:space="preserve"><value>Username or user ID</value></data>
+  <data name="Booru_UseSeparateCredentials" xml:space="preserve"><value>Enter your username and API key in the separate fields for this site.</value></data>
   <data name="Booru_Dapi" xml:space="preserve"><value>Gelbooru / Safebooru (DAPI)</value></data>
   <data name="Booru_UserId" xml:space="preserve"><value>User ID</value></data>
   <data name="Booru_Login" xml:space="preserve"><value>Username</value></data>
@@ -159,9 +165,9 @@
   <data name="Booru_Testing" xml:space="preserve"><value>Testing connection…</value></data>
   <data name="Booru_TestOk" xml:space="preserve"><value>Connection successful.</value></data>
   <data name="Booru_TestFailed" xml:space="preserve"><value>Could not read posts. Check the address and API type.</value></data>
-  <data name="Booru_InvalidSite" xml:space="preserve"><value>Enter a name and a valid HTTPS site address.</value></data>
+  <data name="Booru_InvalidSite" xml:space="preserve"><value>Enter a valid domain, such as example.org.</value></data>
   <data name="Booru_AddressChanged" xml:space="preserve"><value>The address changed. Re-enter credentials if the new site requires them.</value></data>
-  <data name="Booru_Duplicate" xml:space="preserve"><value>This address is already in your list.</value></data>
+  <data name="Booru_Duplicate" xml:space="preserve"><value>{0} is already in your list. Choose it from the booru menu.</value></data>
   <data name="Booru_BothCredentials" xml:space="preserve"><value>Enter both credential fields, or leave them both blank.</value></data>
   <data name="Booru_SignInRequired" xml:space="preserve"><value>{0} requires valid API credentials.</value></data>
   <data name="Booru_CatalogReadFailed" xml:space="preserve"><value>Could not read saved boorus. The original file was kept.</value></data>
@@ -202,6 +208,7 @@
   <data name="Library_SelectPost" xml:space="preserve"><value>Select a post first.</value></data>
   <data name="Library_SaveTitle" xml:space="preserve"><value>Save original file</value></data>
   <data name="Library_Downloading" xml:space="preserve"><value>Downloading original…</value></data>
+  <data name="Library_OriginalUnavailable" xml:space="preserve"><value>The booru did not provide the original file.</value></data>
   <data name="Library_DownloadSaved" xml:space="preserve"><value>Saved {0}</value></data>
   <data name="Library_DownloadCanceled" xml:space="preserve"><value>Download canceled.</value></data>
   <data name="Library_DownloadFailed" xml:space="preserve"><value>Download failed. Check the connection and destination, then try again.</value></data>
@@ -234,9 +241,18 @@
   <data name="Gallery_ContinueSearch" xml:space="preserve"><value>Continue searching</value></data>
   <data name="Bulk_Title" xml:space="preserve"><value>Bulk download</value></data>
   <data name="Bulk_Select" xml:space="preserve"><value>Select posts</value></data>
-  <data name="Bulk_EndSelection" xml:space="preserve"><value>Finish selecting</value></data>
+  <data name="Bulk_EndSelection" xml:space="preserve"><value>Cancel selection</value></data>
   <data name="Bulk_SelectLoaded" xml:space="preserve"><value>Select loaded posts</value></data>
   <data name="Bulk_DownloadSelected" xml:space="preserve"><value>Download selected</value></data>
+  <data name="Bulk_SelectionCount" xml:space="preserve"><value>Selected</value></data>
+  <data name="Bulk_ConfirmSelection" xml:space="preserve"><value>Download the selected posts?</value></data>
+  <data name="Gallery_PostTags" xml:space="preserve"><value>Tags</value></data>
+  <data name="Gallery_PostTagsApply" xml:space="preserve"><value>Apply tags and go back</value></data>
+  <data name="Gallery_PostTagsEmpty" xml:space="preserve"><value>This post has no tags.</value></data>
+  <data name="Gallery_PostTagsFailed" xml:space="preserve"><value>Could not apply the tag changes. Try again.</value></data>
+  <data name="Gallery_PostTagInclude" xml:space="preserve"><value>In search</value></data>
+  <data name="Gallery_PostTagBlock" xml:space="preserve"><value>Blocked</value></data>
+  <data name="Gallery_PostTagNeutral" xml:space="preserve"><value>Neutral</value></data>
   <data name="Bulk_Tags" xml:space="preserve"><value>Tags for this batch</value></data>
   <data name="Bulk_QueryHint" xml:space="preserve"><value>Separate tags with spaces. Use underscores inside compound tags. The current site and rating filters apply.</value></data>
   <data name="Bulk_DownloadTags" xml:space="preserve"><value>Download all matching posts</value></data>

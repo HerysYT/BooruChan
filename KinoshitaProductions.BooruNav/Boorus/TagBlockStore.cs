@@ -26,13 +26,21 @@ public sealed class TagBlockStore
         return SaveRulesAsync(requested.GetRules(), siteId, requested.GetRules(siteId), token);
     }
 
-    public async Task<TagBlockState> SaveRulesAsync(IReadOnlyList<TagRule> global, string siteId,
+    public Task<TagBlockState> SaveRulesAsync(IReadOnlyList<TagRule> global, string siteId,
         IReadOnlyList<TagRule> siteRules, CancellationToken token = default)
     {
         // Validate before touching disk; merge under a cross-process lock so unrelated site rules survive.
         var requested = TagBlockState.Empty.With(global, siteId, siteRules);
+        return UpdateAsync(current => current.With(requested.GetRules(), siteId, requested.GetRules(siteId)), token);
+    }
+
+    internal async Task<TagBlockState> UpdateAsync(Func<TagBlockState, TagBlockState> update, CancellationToken token = default)
+    {
         using var lease = await AcquireLockAsync(token).ConfigureAwait(false);
-        var next = (await ReadAsync(token).ConfigureAwait(false)).With(requested.GetRules(), siteId, requested.GetRules(siteId));
+        var current = await ReadAsync(token).ConfigureAwait(false);
+        var next = update(current);
+        if (ReferenceEquals(current, next))
+            return current;
         var payload = JsonSerializer.SerializeToUtf8Bytes(new RulesDocument(2, next.GetRules().ToArray(), next.ExportRuleSites()));
         if (payload.Length > 4 * 1024 * 1024)
             throw new ArgumentException("The saved tag block document would exceed its size limit.");

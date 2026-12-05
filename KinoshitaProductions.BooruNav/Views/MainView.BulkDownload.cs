@@ -28,7 +28,7 @@ public partial class MainView
             return;
 
         var posts = model.BulkSelectedPosts.ToArray();
-        BulkDownloadButton.Flyout?.Hide();
+        BulkSaveSelectedButton.Flyout?.Hide();
         await RunBulkDownloadAsync(model, (_, token) => BulkMediaDownload.FromPosts(posts, token),
             posts.Sum(post => post.MediaItems.Count), model.ActiveSite.Name);
     }
@@ -76,6 +76,7 @@ public partial class MainView
         using var cancellation = new CancellationTokenSource();
         _downloadCancellation = cancellation;
         var summary = new BulkDownloadProgress();
+        var sites = model.Sites.ToArray();
         DownloadHistoryOutcome? historyOutcome = null;
         string Describe(BulkDownloadProgress counts) => string.Format(text.CurrentLanguage, text.Get("Bulk_Summary"),
             counts.Saved, counts.Skipped, counts.Failed);
@@ -108,10 +109,14 @@ public partial class MainView
                     model.DownloadProgress = 100.0 * completed / total.Value;
             });
             var retry = new DownloadRetry();
-            summary = await BulkMediaDownload.RunAsync(items(retry, cancellation.Token), (item, token) =>
-                model.IsPostBlocked(item.Post)
-                    ? Task.FromResult(BulkDownloadOutcome.Skipped)
-                    : SaveBulkItemAsync(downloader, folder, localPath, item, token), progress, cancellation.Token, retry);
+            summary = await BulkMediaDownload.RunAsync(items(retry, cancellation.Token), async (item, token) =>
+            {
+                if (model.IsPostBlocked(item.Post)) return BulkDownloadOutcome.Skipped;
+                var original = await ResolveOriginalMediaAsync(item.Post, item.Media, sites, token)
+                    .ConfigureAwait(false);
+                return await SaveBulkItemAsync(downloader, folder, localPath, item with { Media = original }, token)
+                    .ConfigureAwait(false);
+            }, progress, cancellation.Token, retry);
             model.ActionMessage = Describe(summary);
             historyOutcome = summary.Failed == 0 ? DownloadHistoryOutcome.Succeeded : DownloadHistoryOutcome.Failed;
         }
@@ -150,6 +155,8 @@ public partial class MainView
     private static async Task<BulkDownloadOutcome> SaveBulkItemAsync(MediaDownloader downloader, IStorageFolder folder,
         string? localFolder, BulkMediaItem item, CancellationToken token)
     {
+        if (item.Media.HasOriginal != true)
+            throw new OriginalMediaUnavailableException();
         var name = DownloadFileName(item.Post, item.Media, item.MediaNumber);
         // Two custom catalogs can live under the same hostname and reuse numeric post IDs.
         if (!BooruSite.IsDefault(item.Post.SiteId))

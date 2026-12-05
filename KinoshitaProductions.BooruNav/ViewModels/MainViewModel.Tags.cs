@@ -16,6 +16,7 @@ public partial class MainViewModel
 {
     private CancellationTokenSource? _tagRequest;
     public IReadOnlyList<PostTagViewModel> SelectedTagItems { get; private set; } = [];
+    public bool HasSelectedTagItems => SelectedTagItems.Count > 0;
 
     private void UpdateSelectedTags()
     {
@@ -59,5 +60,6 @@ public partial class MainViewModel
             .OrderBy(tag => tag.Category == TagCategory.Artist ? 0 : tag.Category == TagCategory.Metadata ? 1 : 2)
             .ThenBy(tag => tag.Name, StringComparer.OrdinalIgnoreCase).ThenBy(tag => tag.Name, StringComparer.Ordinal).ToArray();
         OnPropertyChanged(nameof(SelectedTagItems));
+        OnPropertyChanged(nameof(HasSelectedTagItems));
     }
 }

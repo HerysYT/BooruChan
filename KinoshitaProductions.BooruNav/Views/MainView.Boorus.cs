@@ -117,14 +117,14 @@ public partial class MainView
 
         var text = LocalizationService.Instance;
         var isDefault = original is not null && BooruSite.IsDefault(original.Id);
-        var showCredentials = original?.Id == BooruSite.Gelbooru.Id || !string.IsNullOrEmpty(original?.UserId) ||
-            model.RequiresCredentials;
+        var showCredentials = original is not null && (!string.IsNullOrEmpty(original.UserId) ||
+            !string.IsNullOrEmpty(original.ApiKey) || original.Id == model.ActiveSite.Id && model.RequiresCredentials);
         var title = text.Get(original is null ? "Booru_Add" : "Booru_Settings");
         var owner = topLevel as Window;
         var screen = owner?.Screens.ScreenFromWindow(owner);
         var dialog = owner is null ? null : new Window
         {
-            Title = title, Width = 470, Height = showCredentials ? 750 : 610, CanResize = false,
+            Title = title, Width = 470, CanResize = false,
             MaxHeight = screen is null ? 750 : Math.Clamp(screen.WorkingArea.Height / screen.Scaling - 60, 240, 750),
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             RequestedThemeVariant = ThemeVariant.Dark, Background = Brush.Parse("#20202C")
@@ -142,34 +142,50 @@ public partial class MainView
 
         var name = new TextBox { Name = "BooruNameInput", Text = original?.Name, MaxLength = 54, IsReadOnly = isDefault };
         var address = new TextBox { Name = "BooruAddressInput", Text = original?.BaseUri.AbsoluteUri,
-            PlaceholderText = "https://exemplo.org", MaxLength = 300, IsReadOnly = isDefault };
+            PlaceholderText = "exemplo.org", MaxLength = 300, IsReadOnly = isDefault };
         var kind = new ComboBox
         {
-            Name = "BooruEngineInput", ItemsSource = new[] { text.Get("Booru_Dapi"), "Danbooru" },
-            SelectedIndex = original?.Engine == BooruEngine.Danbooru ? 1 : 0,
-            HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = !isDefault
+            Name = "BooruEngineInput", ItemsSource = new[] { text.Get("Booru_ApiAuto"), text.Get("Booru_Dapi"), "Danbooru" },
+            SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        AddField(fields, text.Get("Booru_Name"), name);
         AddField(fields, text.Get("Booru_Address"), address);
-        AddField(fields, text.Get("Booru_Engine"), kind);
+        AddField(fields, text.Get("Booru_NameOptional"), name);
+        AutomationProperties.SetName(kind, text.Get("Booru_Engine"));
+        var apiOptions = new Expander
+        {
+            Name = "BooruApiOptions", Content = kind, IsVisible = !isDefault,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
 
         var rating = new RatingPicker { Name = "BooruRatingInput" };
-        AddField(fields, text.Get("Booru_RatingHint"), rating);
+        var ratingField = new StackPanel { Spacing = 4 };
+        AddField(ratingField, text.Get("Booru_RatingHint"), rating);
         var availableRatings = ContentRatingFilter.None;
-        void UpdateRatings()
+        var detectedAddress = original?.BaseUri;
+        var detection = original is null ? null : new BooruApiDetection(original.Engine, original.Id == model.ActiveSite.Id && model.RequiresCredentials);
+
+        BooruEngine? SelectedEngine() => kind.SelectedIndex switch
         {
-            var engine = kind.SelectedIndex == 1 ? BooruEngine.Danbooru : BooruEngine.Dapi;
-            var uri = BooruSite.TryParseBaseUri(address.Text ?? "", out var parsed) ? parsed : new Uri("https://example.invalid/");
-            var available = ContentRatings.Available(new BooruSite("", uri, engine));
+            1 => BooruEngine.Dapi,
+            2 => BooruEngine.Danbooru,
+            _ => detection?.Engine
+        };
+
+        void UpdateRatings(BooruEngine? engine, Uri? uri)
+        {
+            if (engine is not { } known || uri is null)
+            {
+                ratingField.IsVisible = false;
+                return;
+            }
+            var available = ContentRatings.Available(new BooruSite("", uri, known));
             var selected = availableRatings == ContentRatingFilter.None
                 ? original is null ? available : ContentRatings.GetSelection(original)
                 : rating.Selection == availableRatings ? available : rating.Selection & available;
             availableRatings = available;
             rating.SetState(available, selected);
+            ratingField.IsVisible = available != ContentRatingFilter.None;
         }
-        kind.SelectionChanged += (_, _) => UpdateRatings();
-        address.TextChanged += (_, _) => UpdateRatings();
-        UpdateRatings();
 
         var identity = new TextBox { Name = "BooruUserInput", Text = original?.UserId, MaxLength = 100 };
         var key = new TextBox { Name = "BooruKeyInput", Text = original?.ApiKey, PasswordChar = '●', MaxLength = 300 };
@@ -184,44 +200,85 @@ public partial class MainView
         credentials.Children.Add(combinedFields);
         var userLabel = AddField(credentials, text.Get("Booru_UserId"), identity);
         AddField(credentials, text.Get("Booru_ApiKey"), key);
-        void UpdateUserLabel()
-        {
-            userLabel.Text = text.Get(kind.SelectedIndex == 1 ? "Booru_Login" : "Booru_UserId");
-            AutomationProperties.SetName(identity, userLabel.Text);
-            combinedFields.IsVisible = kind.SelectedIndex == 0 && original?.Engine != BooruEngine.Nozomi;
-            if (!combinedFields.IsVisible)
-                combined.Text = null;
-        }
-        kind.SelectionChanged += (_, _) => UpdateUserLabel();
-        UpdateUserLabel();
-
         if (!BooruCatalogStore.CanPersistApiKeys)
             credentials.Children.Add(new TextBlock { Text = text.Get("Booru_CredentialsSessionOnly"), TextWrapping = TextWrapping.Wrap });
 
-        if (original?.Id == BooruSite.Gelbooru.Id)
+        var getKey = new Button { Content = text.Get("Booru_GelbooruAccount") };
+        getKey.Click += async (_, _) =>
         {
-            var getKey = new Button { Content = text.Get("Booru_GelbooruAccount") };
-            getKey.Click += async (_, _) =>
-            {
-                try { await topLevel.Launcher.LaunchUriAsync(new Uri("https://gelbooru.com/index.php?page=account&s=options")); }
-                catch (Exception) { }
-            };
-            credentials.Children.Add(getKey);
-        }
-        var authentication = new Expander { Header = text.Get("Booru_Authentication"), Content = credentials,
-            IsExpanded = showCredentials };
-        authentication.Expanded += (_, _) => { if (dialog is not null) dialog.Height = 750; };
-        authentication.Collapsed += (_, _) => { if (dialog is not null) dialog.Height = 610; };
+            try { await topLevel.Launcher.LaunchUriAsync(new Uri("https://gelbooru.com/index.php?page=account&s=options")); }
+            catch (Exception) { }
+        };
+        credentials.Children.Add(getKey);
+        var authentication = new Expander
+        {
+            Name = "BooruAuthenticationOptions", Header = text.Get("Booru_Authentication"), Content = credentials, IsExpanded = showCredentials,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        authentication.Expanded += (_, _) => ResizeEditor();
+        authentication.Collapsed += (_, _) => ResizeEditor();
+        apiOptions.Expanded += (_, _) => ResizeEditor();
+        apiOptions.Collapsed += (_, _) => ResizeEditor();
         fields.Children.Add(authentication);
+        fields.Children.Add(apiOptions);
+        fields.Children.Add(ratingField);
 
-        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse("#E4C8F0") };
+        var status = new TextBlock { Name = "BooruEditorStatus", TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse("#E4C8F0") };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         var credentialAddress = original?.BaseUri;
+        kind.SelectionChanged += (_, _) => UpdateEngineFields();
         address.TextChanged += (_, _) =>
         {
-            if (BooruSite.TryParseBaseUri(address.Text ?? "", out var uri))
+            status.Text = null;
+            var hasAddress = BooruSite.TryParseBaseUri(address.Text ?? "", out var uri);
+            if (hasAddress)
                 ClearPreviousCredentials(uri);
+            if (detectedAddress != uri)
+            {
+                detectedAddress = hasAddress ? uri : null;
+                detection = hasAddress && original?.BaseUri == uri
+                    ? new BooruApiDetection(original.Engine, original.Id == model.ActiveSite.Id && model.RequiresCredentials) : null;
+            }
+            UpdateEngineFields();
         };
+        UpdateEngineFields();
+
+        void UpdateEngineFields()
+        {
+            var configured = SelectedEngine();
+            var engineLabel = configured switch
+            {
+                BooruEngine.Dapi => "DAPI",
+                BooruEngine.Danbooru => "Danbooru",
+                _ => text.Get("Booru_ApiAuto")
+            };
+            apiOptions.Header = text.Get("Booru_Engine") + " · " + engineLabel;
+            userLabel.Text = text.Get(configured switch
+            {
+                BooruEngine.Dapi => "Booru_UserId",
+                BooruEngine.Danbooru => "Booru_Login",
+                _ => "Booru_UserOrId"
+            });
+            AutomationProperties.SetName(identity, userLabel.Text);
+            combinedFields.IsVisible = configured is null or BooruEngine.Dapi;
+            var hasAddress = BooruSite.TryParseBaseUri(address.Text ?? "", out var uri);
+            getKey.IsVisible = hasAddress && uri == BooruSite.Gelbooru.BaseUri;
+            UpdateRatings(configured, hasAddress ? uri : null);
+            ResizeEditor();
+        }
+
+        void ResizeEditor()
+        {
+            if (dialog is not null)
+            {
+                var height = ratingField.IsVisible ? 570 : 430;
+                if (authentication.IsExpanded)
+                    height += 210;
+                if (apiOptions.IsExpanded)
+                    height += 56;
+                dialog.Height = Math.Min(height, dialog.MaxHeight);
+            }
+        }
 
         bool ClearPreviousCredentials(Uri uri)
         {
@@ -257,22 +314,58 @@ public partial class MainView
         Grid.SetRow(footer, 1);
         content.Children.Add(footer);
 
-        BooruSite? EditedSite()
+        async Task<BooruSite?> EditedSiteAsync(CancellationToken token)
         {
-            if (string.IsNullOrWhiteSpace(name.Text) || !BooruSite.TryParseBaseUri(address.Text ?? "", out var uri))
+            if (!BooruSite.TryParseBaseUri(address.Text ?? "", out var uri))
             {
                 status.Text = text.Get("Booru_InvalidSite");
                 return null;
             }
-            if (model.Sites.Any(item => item.Id == uri.AbsoluteUri && item.Id != original?.Id))
+            if (model.Sites.FirstOrDefault(item => item.Id == uri.AbsoluteUri && item.Id != original?.Id) is { } existing)
             {
-                status.Text = text.Get("Booru_Duplicate");
+                status.Text = string.Format(text.CurrentLanguage, text.Get("Booru_Duplicate"), existing.Name);
                 return null;
             }
             if (ClearPreviousCredentials(uri))
                 return null;
+            if (SelectedEngine() is null)
+            {
+                status.Text = text.Get("Booru_ApiDetecting");
+                detectedAddress = uri;
+                try
+                {
+                    detection = await model.DetectBooruApiAsync(uri, token);
+                    token.ThrowIfCancellationRequested();
+                }
+                catch (Exception) when (!token.IsCancellationRequested)
+                {
+                    status.Text = text.Get("Booru_ApiUnavailable");
+                    apiOptions.IsExpanded = true;
+                    return null;
+                }
+                UpdateEngineFields();
+            }
+            if (SelectedEngine() is not { } engine)
+            {
+                status.Text = text.Get("Booru_ApiUnknown");
+                apiOptions.IsExpanded = true;
+                return null;
+            }
+            if (engine == BooruEngine.Nozomi)
+            {
+                status.Text = string.Format(text.CurrentLanguage, text.Get("Booru_Duplicate"), BooruSite.Nozomi.Name);
+                return null;
+            }
             if (!string.IsNullOrWhiteSpace(combined.Text))
             {
+                if (engine != BooruEngine.Dapi)
+                {
+                    status.Text = text.Get("Booru_UseSeparateCredentials");
+                    combined.Text = null;
+                    authentication.IsExpanded = true;
+                    identity.Focus();
+                    return null;
+                }
                 if (!DapiCredentials.TryParse(combined.Text, out var importedId, out var importedKey))
                 {
                     status.Text = text.Get("Booru_InvalidCombinedCredentials");
@@ -288,9 +381,13 @@ public partial class MainView
             if (string.IsNullOrEmpty(userId) != string.IsNullOrEmpty(apiKey))
             {
                 status.Text = text.Get("Booru_BothCredentials");
+                authentication.IsExpanded = true;
                 return null;
             }
-            return new BooruSite(name.Text.Trim(), uri, kind.SelectedIndex == 1 ? BooruEngine.Danbooru : BooruEngine.Dapi,
+            var siteName = name.Text?.Trim();
+            if (string.IsNullOrEmpty(siteName))
+                siteName = uri.IdnHost[..Math.Min(uri.IdnHost.Length, 54)];
+            return new BooruSite(siteName, uri, engine,
                 string.IsNullOrEmpty(userId) ? null : userId, string.IsNullOrEmpty(apiKey) ? null : apiKey)
             {
                 VisibleRatings = rating.Selection
@@ -311,30 +408,42 @@ public partial class MainView
             dialog.Closed += (_, _) => lifetime.Cancel();
         remove.Click += (_, _) => CloseEditor(new BooruEdit(null, true));
         cancel.Click += (_, _) => CloseEditor();
-        save.Click += (_, _) =>
+        save.Click += async (_, _) => await RunEditorActionAsync(shouldSave: true);
+        test.Click += async (_, _) => await RunEditorActionAsync(shouldSave: false);
+
+        async Task RunEditorActionAsync(bool shouldSave)
         {
-            if (EditedSite() is { } site)
-                CloseEditor(new BooruEdit(site, false));
-        };
-        test.Click += async (_, _) =>
-        {
-            if (EditedSite() is not { } site)
+            if (!save.IsEnabled)
                 return;
-            test.IsEnabled = false;
-            status.Text = text.Get("Booru_Testing");
+            fields.IsEnabled = save.IsEnabled = test.IsEnabled = remove.IsEnabled = false;
+            status.Text = null;
+            BooruSite? site = null;
             try
             {
+                var willDetect = SelectedEngine() is null;
+                site = await EditedSiteAsync(lifetime.Token);
+                if (site is null)
+                    return;
+                if (shouldSave)
+                {
+                    CloseEditor(new BooruEdit(site, false));
+                    return;
+                }
+                if (willDetect && detection is { RequiresCredentials: true } && site.ApiKey is null)
+                    throw new BooruAuthenticationException();
+                status.Text = text.Get("Booru_Testing");
                 await model.TestBooruAsync(site, lifetime.Token);
                 status.Text = text.Get("Booru_TestOk");
             }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
             catch (BooruAuthenticationException)
             {
-                status.Text = string.Format(text.CurrentLanguage, text.Get("Booru_SignInRequired"), site.Name);
+                authentication.IsExpanded = true;
+                status.Text = string.Format(text.CurrentLanguage, text.Get("Booru_SignInRequired"), site?.Name);
             }
             catch (Exception) { status.Text = text.Get("Booru_TestFailed"); }
-            finally { test.IsEnabled = true; }
-        };
+            finally { fields.IsEnabled = save.IsEnabled = test.IsEnabled = remove.IsEnabled = true; }
+        }
 
         var result = dialog is not null
             ? await dialog.ShowDialog<BooruEdit?>(owner!)

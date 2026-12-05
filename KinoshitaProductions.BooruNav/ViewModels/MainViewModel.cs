@@ -82,9 +82,18 @@ public partial class MainViewModel : ViewModelBase
     public bool CanPlayVideo => SelectedMedia?.IsVideo == true &&
         (VideoPlayback.IsAvailable || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS());
     public bool CanOpenImage => SelectedMedia is { IsVideo: false };
-    public ImageRequest? SelectedPreview => SelectedMedia is { } media
-        ? new ImageRequest(media.PreviewUrl, media.ThumbnailUrl, media.Width, media.Height)
-        : null;
+    public ImageRequest? SelectedPreview
+    {
+        get
+        {
+            if (SelectedMedia is not { } media)
+                return null;
+            var isGif = !media.IsVideo && (media.Extension.TrimStart('.').Equals("gif", StringComparison.OrdinalIgnoreCase) ||
+                media.MediaUrl.AbsolutePath.EndsWith(".gif", StringComparison.OrdinalIgnoreCase));
+            return new ImageRequest(isGif ? media.MediaUrl : media.PreviewUrl, media.ThumbnailUrl,
+                media.Width, media.Height, AnimateGif: !media.IsVideo);
+        }
+    }
 
     public async Task SearchAsync()
     {

@@ -193,6 +193,12 @@ public sealed class NozomiClient : IDisposable
         return (page, total, received > count * 4);
     }
 
+    public Task<NozomiPost?> GetPostAsync(uint id, CancellationToken cancellationToken = default)
+    {
+        if (id == 0) throw new ArgumentOutOfRangeException(nameof(id));
+        return ReadPostAsync(id, retryRequests: true, cancellationToken);
+    }
+
     private async Task<NozomiPost?> ReadPostAsync(uint id, bool retryRequests, CancellationToken token)
     {
         string key = id.ToString(CultureInfo.InvariantCulture);
@@ -222,7 +228,7 @@ public sealed class NozomiClient : IDisposable
             string extension = video || type == "gif" ? type : "webp";
             var full = new Uri($"https://{host}.gold-usergeneratedcontent.net/{path}.{extension}");
             media.Add(new NozomiMedia(thumbnail, video ? thumbnail : full, full, video,
-                IntProperty(item, "width"), IntProperty(item, "height"), extension));
+                IntProperty(item, "width"), IntProperty(item, "height"), extension) { HasOriginal = true });
         }
         if (media.Count == 0)
             return null;

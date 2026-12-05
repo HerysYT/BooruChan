@@ -11,9 +11,30 @@
              x:Class="KinoshitaProductions.BooruNav.Views.MainView"
              x:DataType="vm:MainViewModel"
              Classes.preview-open="{Binding HasSelection}"
+             Classes.bulk-selecting="{Binding IsBulkSelecting}"
              Background="#15161D" Foreground="#F7F3FA">
     <UserControl.Resources>
         <controls:BooruIconConverter x:Key="BooruIcon"/>
+        <StreamGeometry x:Key="DownloadIcon">M11,3 H13 V12 H18 L12,18 L6,12 H11 Z M4,19 H20 V21 H4 Z</StreamGeometry>
+        <StreamGeometry x:Key="SelectIcon">F0 M5,3 H19 L21,5 V19 L19,21 H5 L3,19 V5 Z M5,5 V19 H19 V5 Z M7,11 L10,14 L16,8 L17.5,9.5 L10,17 L5.5,12.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="SelectAllIcon">F0 M6,2 H22 V18 H20 V4 H6 Z M2,6 H18 V22 H2 Z M4,8 V20 H16 V8 Z M6,13 L9,16 L13,12 L14.5,13.5 L9,19 L4.5,14.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="CheckIcon">M4,12 L5.6,10.4 L10,14.8 L18.4,6.4 L20,8 L10,18 Z</StreamGeometry>
+        <StreamGeometry x:Key="CloseIcon">M6,4.6 L12,10.6 L18,4.6 L19.4,6 L13.4,12 L19.4,18 L18,19.4 L12,13.4 L6,19.4 L4.6,18 L10.6,12 L4.6,6 Z</StreamGeometry>
+        <StreamGeometry x:Key="PreviousIcon">M15.5,4 L17,5.5 L10.5,12 L17,18.5 L15.5,20 L7.5,12 Z</StreamGeometry>
+        <StreamGeometry x:Key="NextIcon">M8.5,4 L7,5.5 L13.5,12 L7,18.5 L8.5,20 L16.5,12 Z</StreamGeometry>
+        <StreamGeometry x:Key="FavoriteIcon">F0 M12,1 L15.5,8.3 L23.5,9.4 L17.7,15 L19.1,23 L12,19.2 L4.9,23 L6.3,15 L0.5,9.4 L8.5,8.3 Z M12,5.6 L9.8,10.1 L4.8,10.8 L8.4,14.3 L7.6,19.3 L12,17 L16.4,19.3 L15.6,14.3 L19.2,10.8 L14.2,10.1 Z</StreamGeometry>
+        <StreamGeometry x:Key="FavoriteFilledIcon">M12,1 L15.5,8.3 L23.5,9.4 L17.7,15 L19.1,23 L12,19.2 L4.9,23 L6.3,15 L0.5,9.4 L8.5,8.3 Z</StreamGeometry>
+        <StreamGeometry x:Key="EnlargeIcon">M3,3 H10 V5 H5 V10 H3 Z M14,3 H21 V10 H19 V5 H14 Z M3,14 H5 V19 H10 V21 H3 Z M19,14 H21 V21 H14 V19 H19 Z</StreamGeometry>
+        <StreamGeometry x:Key="ExternalIcon">M4,4 H11 V6 H6 V18 H18 V13 H20 V20 H4 Z M13,3 H21 V11 H19 V6.4 L11,14.4 L9.6,13 L17.6,5 H13 Z</StreamGeometry>
+        <StreamGeometry x:Key="PlayIcon">M7,3 L21,12 L7,21 Z</StreamGeometry>
+        <StreamGeometry x:Key="MoreIcon">M5,10 A2,2 0 1 0 5,14 A2,2 0 1 0 5,10 M12,10 A2,2 0 1 0 12,14 A2,2 0 1 0 12,10 M19,10 A2,2 0 1 0 19,14 A2,2 0 1 0 19,10</StreamGeometry>
+        <StreamGeometry x:Key="TagIcon">F0 M3,3 H12 L22,13 L13,22 L3,12 Z M5,5 V11.2 L13,19.2 L19.2,13 L11.2,5 Z M8,6.5 A1.5,1.5 0 1 0 8,9.5 A1.5,1.5 0 1 0 8,6.5</StreamGeometry>
+        <StreamGeometry x:Key="TagIncludeIcon">M10,3 H14 V10 H21 V14 H14 V21 H10 V14 H3 V10 H10 Z</StreamGeometry>
+        <StreamGeometry x:Key="TagBlockIcon">M3,10 H21 V14 H3 Z</StreamGeometry>
+        <StreamGeometry x:Key="TagNeutralIcon">F0 M12,4 A8,8 0 1 0 12,20 A8,8 0 1 0 12,4 Z M12,7 A5,5 0 1 1 12,17 A5,5 0 1 1 12,7 Z</StreamGeometry>
+        <SolidColorBrush x:Key="TagIncludeBrush" Color="#98DFB5"/>
+        <SolidColorBrush x:Key="TagBlockBrush" Color="#FFAAA9"/>
+        <SolidColorBrush x:Key="TagNeutralBrush" Color="#BDB4CA"/>
     </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="Button.tile">
@@ -26,6 +47,25 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="9"/>
             <Setter Property="Background" Value="#232431"/>
+            <Setter Property="AutomationProperties.Name" Value="{i18n:Translate Gallery_OpenPreview}"/>
+        </Style>
+        <Style Selector="views|MainView.bulk-selecting Button.tile">
+            <Setter Property="AutomationProperties.Name" Value="{i18n:Translate Bulk_Select}"/>
+        </Style>
+        <Style Selector="Button.tile.bulk-selected">
+            <Setter Property="AutomationProperties.ItemStatus" Value="{i18n:Translate Bulk_Selected}"/>
+        </Style>
+        <Style Selector="Border.selection-mark">
+            <Setter Property="IsVisible" Value="False"/>
+            <Setter Property="Background" Value="#DD19151F"/>
+            <Setter Property="BorderBrush" Value="#F3E9FA"/>
+        </Style>
+        <Style Selector="views|MainView.bulk-selecting Border.selection-mark">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="Border.selection-mark.checked">
+            <Setter Property="Background" Value="#F5C761"/>
+            <Setter Property="BorderBrush" Value="#F5C761"/>
         </Style>
         <Style Selector="Button.tile:pointerover /template/ ContentPresenter">
             <Setter Property="BorderBrush" Value="#DEACF7"/>
@@ -43,12 +83,12 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="CornerRadius" Value="7"/>
         </Style>
-        <Style Selector="Button.post-nav">
-            <Setter Property="MinWidth" Value="30"/>
+        <Style Selector="Button.icon-action">
+            <Setter Property="MinWidth" Value="36"/>
             <Setter Property="MinHeight" Value="36"/>
-            <Setter Property="Padding" Value="6,0"/>
+            <Setter Property="Padding" Value="0"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.tag">
             <Setter Property="Margin" Value="0,0,5,5"/>
@@ -59,6 +99,14 @@
             <Setter Property="Foreground" Value="#F0DBFA"/>
             <Setter Property="CornerRadius" Value="5"/>
             <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="Button.tag.included /template/ ContentPresenter">
+            <Setter Property="Background" Value="#20362D"/>
+            <Setter Property="BorderBrush" Value="#4A886C"/>
+        </Style>
+        <Style Selector="Button.tag.blocked /template/ ContentPresenter">
+            <Setter Property="Background" Value="#3C292F"/>
+            <Setter Property="BorderBrush" Value="#9F5A66"/>
         </Style>
         <Style Selector="Button.nav">
             <Setter Property="Padding" Value="13,7"/>
@@ -78,26 +126,33 @@
         <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#825BA6"/>
         </Style>
+        <Style Selector="Button.primary:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="#393541"/>
+            <Setter Property="Foreground" Value="#AC9FB5"/>
+        </Style>
         <Style Selector="views|MainView.compact :is(Control).desktop-hint">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector="views|MainView.mobile :is(Control).desktop-hint, views|MainView.mobile :is(Control).desktop-only">
+        <Style Selector="views|MainView.mobile.preview-open :is(Control).gallery-chrome">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector=":is(Control).mobile-only">
+        <Style Selector="views|MainView.post-tags-open :is(Control).gallery-chrome, views|MainView.post-tags-open ScrollViewer#GalleryScroll">
+            <Setter Property="IsEnabled" Value="False"/>
+        </Style>
+        <Style Selector=":is(Control).post-tags-only">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector="views|MainView.mobile :is(Control).mobile-only">
+        <Style Selector="views|MainView.post-tags-open :is(Control).post-tags-only">
             <Setter Property="IsVisible" Value="True"/>
         </Style>
-        <Style Selector="views|MainView.mobile.preview-open :is(Control).gallery-chrome">
+        <Style Selector="views|MainView.post-tags-open :is(Control).post-media-only">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
         <Style Selector="views|MainView.mobile.preview-open ScrollViewer#GalleryScroll">
             <Setter Property="IsEnabled" Value="False"/>
             <Setter Property="Opacity" Value="0"/>
         </Style>
-        <Style Selector="views|MainView.mobile Button.gallery-action, views|MainView.mobile Button.post-nav, views|MainView.mobile Button.tag">
+        <Style Selector="views|MainView.mobile Button.gallery-action, views|MainView.mobile Button.tag">
             <Setter Property="MinHeight" Value="44"/>
             <Setter Property="MinWidth" Value="44"/>
         </Style>
@@ -119,19 +174,13 @@
         </Style>
         <Style Selector="views|MainView:not(.mobile) Button#ExploreTab"><Setter Property="ToolTip.Tip" Value="Ctrl+1"/></Style>
         <Style Selector="views|MainView:not(.mobile) Button#FavoritesTab"><Setter Property="ToolTip.Tip" Value="Ctrl+2"/></Style>
-        <Style Selector="views|MainView:not(.mobile) Button#DownloadButton"><Setter Property="ToolTip.Tip" Value="Ctrl+S"/></Style>
-        <Style Selector="views|MainView:not(.mobile) Button#FavoriteButton"><Setter Property="ToolTip.Tip" Value="Ctrl+D"/></Style>
+        <Style Selector="views|MainView:not(.mobile) Button#DownloadButton"><Setter Property="ToolTip.Tip" Value="{i18n:Translate Library_DownloadShortcut}"/></Style>
+        <Style Selector="views|MainView:not(.mobile) Button#FavoriteButton"><Setter Property="ToolTip.Tip" Value="{i18n:Translate Library_FavoriteShortcut}"/></Style>
         <Style Selector="views|MainView:not(.mobile) Button#PreviousPostButton">
             <Setter Property="ToolTip.Tip" Value="{i18n:Translate Gallery_PreviousPostShortcut}"/>
         </Style>
         <Style Selector="views|MainView:not(.mobile) Button#NextPostButton">
             <Setter Property="ToolTip.Tip" Value="{i18n:Translate Gallery_NextPostShortcut}"/>
-        </Style>
-        <Style Selector="views|MainView.mobile ScrollViewer#PreviewTagScroll">
-            <Setter Property="MaxHeight" Value="112"/>
-        </Style>
-        <Style Selector="ScrollViewer#PreviewTagScroll">
-            <Setter Property="MaxHeight" Value="82"/>
         </Style>
         <Style Selector="views|MainView.mobile Grid#ActionFeedback">
             <Setter Property="Grid.ColumnSpan" Value="3"/>
@@ -153,7 +202,7 @@
 
     <ThemeVariantScope RequestedThemeVariant="Dark">
     <Grid>
-    <Grid x:Name="GallerySurface" RowDefinitions="Auto,3,*,Auto">
+    <Grid x:Name="GallerySurface" RowDefinitions="Auto,3,Auto,*,Auto">
         <Border x:Name="GalleryHeader" Classes="gallery-chrome" Background="#1D1D29" BorderBrush="#3A3747" BorderThickness="0,0,0,1" Padding="18,13">
             <Grid x:Name="HeaderGrid" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowSpacing="10">
                 <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
@@ -164,11 +213,12 @@
                     <StackPanel Margin="0,0,10,0" VerticalAlignment="Center" IsVisible="{Binding !IsFavoritesView}">
                         <Button x:Name="RatingButton" Classes="gallery-action" Padding="10,5"
                                 IsVisible="{Binding SupportsRatings}" IsEnabled="{Binding CanFilterRatings}"
+                                AutomationProperties.Name="{i18n:Translate Booru_RatingLabel}"
                                 ToolTip.Tip="{i18n:Translate Booru_RatingHint}">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <PathIcon Width="14" Height="14" Foreground="#D7C5E3"
                                           Data="M3,4 H21 V6 L14,13 V20 L10,22 V13 L3,6 Z"/>
-                                <TextBlock Text="{i18n:Translate Booru_RatingLabel}" VerticalAlignment="Center"/>
+                                <TextBlock Classes="desktop-hint" Text="{i18n:Translate Booru_RatingLabel}" VerticalAlignment="Center"/>
                                 <Border Background="#3D324C" CornerRadius="5" Padding="7,3">
                                     <TextBlock x:Name="RatingSummary" Foreground="#F2E4FF" FontSize="12"/>
                                 </Border>
@@ -183,52 +233,40 @@
                             AutomationProperties.Name="{i18n:Translate Library_Explore}" Click="OnExploreClick">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                             <PathIcon Width="15" Height="15" Data="M3,3 H10 V10 H3 Z M14,3 H21 V10 H14 Z M3,14 H10 V21 H3 Z M14,14 H21 V21 H14 Z"/>
-                            <TextBlock Text="{i18n:Translate Library_Explore}"/>
+                            <TextBlock Classes="desktop-hint" Text="{i18n:Translate Library_Explore}"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="FavoritesTab" Classes="gallery-action nav" Classes.current="{Binding IsFavoritesView}"
                             AutomationProperties.Name="{i18n:Translate Library_Favorites}" Click="OnFavoritesClick">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                             <PathIcon Width="15" Height="15" Data="M12,2 L15,8.4 L22,9.4 L17,14.3 L18.2,21.1 L12,17.8 L5.8,21.1 L7,14.3 L2,9.4 L9,8.4 Z"/>
-                            <TextBlock Text="{i18n:Translate Library_Favorites}"/>
+                            <TextBlock Classes="desktop-hint" Text="{i18n:Translate Library_Favorites}"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="OpenTagBlocksButton" Classes="gallery-action nav" Click="OnOpenTagBlocks"
+                    <Button x:Name="BulkSelectButton" Classes="gallery-action icon-action"
+                            IsVisible="{Binding !IsBulkSelecting}" IsEnabled="{Binding !IsEmpty}"
+                            Click="OnToggleBulkSelection" ToolTip.Tip="{i18n:Translate Bulk_Select}"
+                            AutomationProperties.Name="{i18n:Translate Bulk_Select}">
+                        <PathIcon Width="18" Height="18" Data="{StaticResource SelectIcon}"/>
+                    </Button>
+                    <Button x:Name="OpenTagBlocksButton" Classes="gallery-action nav" Padding="8,5" Click="OnOpenTagBlocks"
                             IsEnabled="{Binding !IsInitializingBoorus}"
+                            ToolTip.Tip="{i18n:Translate TagBlocks_Title}"
                             AutomationProperties.Name="{i18n:Translate TagBlocks_Title}">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                             <PathIcon Width="15" Height="15" Data="F0 M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 Z M7,11 H17 V13 H7 Z"/>
-                            <TextBlock Text="{i18n:Translate TagBlocks_Title}" VerticalAlignment="Center"/>
                             <TextBlock x:Name="ActiveTagBlockCount" Text="{Binding ActiveBlockedTagCount}"
                                        IsVisible="{Binding HasActiveBlockedTags}"
                                        Foreground="#F1C8FF" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="BulkDownloadButton" Classes="gallery-action nav" Classes.current="{Binding IsBulkSelecting}" Padding="10,5"
-                            AutomationProperties.Name="{i18n:Translate Bulk_Title}">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <PathIcon Width="16" Height="16" Data="M3,2 H13 V5 H3 Z M3,7 H13 V10 H3 Z M14,8 H18 V15 H22 L16,21 L10,15 H14 Z"/>
-                            <TextBlock Text="{i18n:Translate Bulk_Title}"/>
-                            <TextBlock Text="{Binding BulkSelectedCount}" IsVisible="{Binding HasBulkSelection}"/>
-                        </StackPanel>
+                    <Button x:Name="BulkDownloadButton" Classes="gallery-action icon-action" Margin="4,0,0,0"
+                            ToolTip.Tip="{i18n:Translate Bulk_Title}" AutomationProperties.Name="{i18n:Translate Bulk_Title}">
+                        <PathIcon Width="17" Height="17" Data="M3,2 H13 V5 H3 Z M3,7 H13 V10 H3 Z M14,8 H18 V15 H22 L16,21 L10,15 H14 Z"/>
                         <Button.Flyout>
                             <Flyout Placement="BottomEdgeAlignedRight">
                                 <StackPanel Spacing="9" Width="260">
                                     <TextBlock Text="{Binding ActiveSite.Name}" FontWeight="SemiBold"/>
-                                    <Button x:Name="BulkSelectButton" Click="OnToggleBulkSelection" HorizontalAlignment="Stretch">
-                                        <StackPanel Orientation="Horizontal" Spacing="7">
-                                            <TextBlock Text="{i18n:Translate Bulk_Select}" IsVisible="{Binding !IsBulkSelecting}"/>
-                                            <TextBlock Text="{i18n:Translate Bulk_EndSelection}" IsVisible="{Binding IsBulkSelecting}"/>
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Click="OnSelectAllBulkPosts" Content="{i18n:Translate Bulk_SelectLoaded}" HorizontalAlignment="Stretch"/>
-                                    <Button x:Name="BulkSaveSelectedButton" Click="OnDownloadBulkSelected"
-                                            IsEnabled="{Binding HasBulkSelection}" HorizontalAlignment="Stretch">
-                                        <StackPanel Orientation="Horizontal" Spacing="7">
-                                            <TextBlock Text="{i18n:Translate Bulk_DownloadSelected}"/>
-                                            <TextBlock Text="{Binding BulkSelectedCount}"/>
-                                        </StackPanel>
-                                    </Button>
                                     <StackPanel Spacing="9" IsVisible="{Binding !IsFavoritesView}">
                                         <Separator/>
                                         <TextBlock Text="{i18n:Translate Bulk_Tags}"/>
@@ -368,7 +406,45 @@
         <ProgressBar Grid.Row="1" IsIndeterminate="True" IsVisible="{Binding ShowGalleryProgress}"
                      MinHeight="0" Height="3" Foreground="#DFACF8" Background="Transparent"/>
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="12,10">
+        <Border x:Name="BulkSelectionBar" Grid.Row="2" Classes="gallery-chrome"
+                IsVisible="{Binding IsBulkSelecting}" Background="#24202E" BorderBrush="#44384F"
+                BorderThickness="0,0,0,1" Padding="12,5">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                <Button x:Name="ClearBulkSelectionButton" Classes="gallery-action icon-action"
+                        Click="OnToggleBulkSelection" ToolTip.Tip="{i18n:Translate Bulk_EndSelection}"
+                        AutomationProperties.Name="{i18n:Translate Bulk_EndSelection}">
+                    <PathIcon Width="17" Height="17" Data="{StaticResource CloseIcon}"/>
+                </Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"
+                            AutomationProperties.LiveSetting="Polite">
+                    <TextBlock Text="{i18n:Translate Bulk_SelectionCount}" Foreground="#DDD2E5"/>
+                    <TextBlock Text="{Binding BulkSelectedCount}" FontWeight="SemiBold" Foreground="#F7DEFF"/>
+                </StackPanel>
+                <Button Grid.Column="2" x:Name="SelectAllLoadedButton" Classes="gallery-action icon-action"
+                        Click="OnSelectAllBulkPosts" ToolTip.Tip="{i18n:Translate Bulk_SelectLoaded}"
+                        AutomationProperties.Name="{i18n:Translate Bulk_SelectLoaded}">
+                    <PathIcon Width="18" Height="18" Data="{StaticResource SelectAllIcon}"/>
+                </Button>
+                <Button Grid.Column="3" x:Name="BulkSaveSelectedButton" Classes="gallery-action icon-action primary"
+                        IsEnabled="{Binding HasBulkSelection}" ToolTip.Tip="{i18n:Translate Bulk_DownloadSelected}"
+                        AutomationProperties.Name="{i18n:Translate Bulk_DownloadSelected}">
+                    <PathIcon Width="18" Height="18" Data="{StaticResource DownloadIcon}"/>
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <StackPanel Spacing="10" MaxWidth="240">
+                                <TextBlock Text="{i18n:Translate Bulk_ConfirmSelection}" TextWrapping="Wrap"/>
+                                <Button x:Name="ConfirmBulkDownloadButton" Classes="gallery-action primary"
+                                        IsEnabled="{Binding !IsDownloading}" Click="OnDownloadBulkSelected"
+                                        Content="{i18n:Translate Library_Download}" HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"/>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="12,10">
             <ScrollViewer x:Name="GalleryScroll" HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto" ScrollChanged="OnGalleryScroll"
                           SizeChanged="OnGallerySizeChanged" AutomationProperties.Name="{i18n:Translate Gallery_Results}">
@@ -387,15 +463,15 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="gallery:GalleryTile">
                                         <Button Classes="tile" Classes.selected="{Binding IsSelected}" Classes.bulk-selected="{Binding IsBulkSelected}"
-                                                Click="OnTileClick" AutomationProperties.Name="{i18n:Translate Gallery_OpenPreview}">
+                                                Click="OnTileClick">
                                             <Grid ClipToBounds="True">
                                                 <controls:RemoteImage Request="{Binding Image}" DecodeSize="360"
                                                                       IsThumbnail="True" Stretch="UniformToFill"/>
-                                                <Border IsVisible="{Binding IsBulkSelected}" IsHitTestVisible="False"
+                                                <Border Classes="selection-mark" Classes.checked="{Binding IsBulkSelected}" IsHitTestVisible="False"
                                                         HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7"
-                                                        Background="#F5C761" CornerRadius="12" Padding="5,1">
-                                                    <TextBlock Text="✓" Foreground="#15161D" FontWeight="Bold"
-                                                               AutomationProperties.Name="{i18n:Translate Bulk_Selected}"/>
+                                                        Width="26" Height="26" BorderThickness="2" CornerRadius="6">
+                                                    <PathIcon Width="15" Height="15" IsVisible="{Binding IsBulkSelected}"
+                                                              Foreground="#19151F" Data="{StaticResource CheckIcon}"/>
                                                 </Border>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                             Background="#E6282637" Margin="5" Spacing="2">
@@ -429,54 +505,84 @@
             <Border x:Name="PostPreview" Grid.Column="1" Width="330" Margin="12,4,4,4"
                     IsVisible="{Binding HasSelection}" Background="#20202C"
                     BorderBrush="#403C50" BorderThickness="1" CornerRadius="12" Padding="13">
-                <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Classes="gallery-action" VerticalAlignment="Center"
-                                Content="{i18n:Translate Gallery_Close}" Command="{Binding ClosePreviewCommand}"/>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="3" Margin="0,0,8,0" VerticalAlignment="Center">
-                            <Button x:Name="PreviousPostButton" Classes="post-nav" Content="‹" Click="OnPreviousPost"
+                        <Button x:Name="PostTagsButton" DockPanel.Dock="Right" Classes="gallery-action icon-action post-media-only"
+                                VerticalAlignment="Center" Margin="4,0,0,0" Click="OnOpenPostTags"
+                                AutomationProperties.Name="{i18n:Translate Gallery_PostTags}" ToolTip.Tip="{i18n:Translate Gallery_PostTags}">
+                            <PathIcon Width="17" Height="17" Foreground="#DBB5ED" Data="{StaticResource TagIcon}"/>
+                        </Button>
+                        <Button x:Name="ApplyPostTagsButton" DockPanel.Dock="Right" Classes="gallery-action icon-action primary post-tags-only"
+                                VerticalAlignment="Center" Click="OnApplyPostTags"
+                                AutomationProperties.Name="{i18n:Translate Gallery_PostTagsApply}" ToolTip.Tip="{i18n:Translate Gallery_PostTagsApply}">
+                            <PathIcon Width="18" Height="18" Data="{StaticResource CheckIcon}"/>
+                        </Button>
+                        <Button DockPanel.Dock="Right" Classes="gallery-action icon-action post-media-only" VerticalAlignment="Center"
+                                AutomationProperties.Name="{i18n:Translate Gallery_Close}" ToolTip.Tip="{i18n:Translate Gallery_Close}"
+                                Command="{Binding ClosePreviewCommand}">
+                            <PathIcon Width="16" Height="16" Data="{StaticResource CloseIcon}"/>
+                        </Button>
+                        <StackPanel DockPanel.Dock="Right" Classes="post-media-only" Orientation="Horizontal"
+                                    Spacing="4" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <Button x:Name="PreviousPostButton" Classes="gallery-action icon-action" Click="OnPreviousPost"
                                     IsEnabled="{Binding HasPreviousPost}"
-                                    AutomationProperties.Name="{i18n:Translate Gallery_PreviousPost}"/>
-                            <Button x:Name="NextPostButton" Classes="post-nav" Content="›" Click="OnNextPost"
+                                    AutomationProperties.Name="{i18n:Translate Gallery_PreviousPost}">
+                                <PathIcon Width="14" Height="14" Data="{StaticResource PreviousIcon}"/>
+                            </Button>
+                            <Button x:Name="NextPostButton" Classes="gallery-action icon-action" Click="OnNextPost"
                                     IsEnabled="{Binding HasNextPost}"
-                                    AutomationProperties.Name="{i18n:Translate Gallery_NextPost}"/>
+                                    AutomationProperties.Name="{i18n:Translate Gallery_NextPost}">
+                                <PathIcon Width="14" Height="14" Data="{StaticResource NextIcon}"/>
+                            </Button>
                         </StackPanel>
-                        <StackPanel VerticalAlignment="Center" Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                <TextBlock Text="★" Foreground="#F3CE83" IsVisible="{Binding IsSelectedFavorite}" VerticalAlignment="Center"/>
+                        <Grid>
+                            <StackPanel Classes="post-media-only" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="{Binding MediaDetails}" Foreground="#C3BACF" FontSize="12"
+                                           IsVisible="{Binding HasMediaDetails}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding SelectedSourceName}" IsVisible="{Binding IsFavoritesView}"
+                                           TextTrimming="CharacterEllipsis" Foreground="#D8B1EB" FontSize="12"/>
                             </StackPanel>
-                            <TextBlock Text="{Binding MediaDetails}" Foreground="#C3BACF" FontSize="12"
-                                       IsVisible="{Binding HasMediaDetails}"/>
-                            <TextBlock Text="{Binding SelectedSourceName}" IsVisible="{Binding IsFavoritesView}"
-                                       TextTrimming="CharacterEllipsis" Foreground="#D8B1EB" FontSize="12"/>
-                        </StackPanel>
+                            <TextBlock Classes="post-tags-only" Text="{i18n:Translate Gallery_PostTags}" VerticalAlignment="Center"
+                                       FontSize="17" FontWeight="SemiBold" Foreground="#F7EAFD"/>
+                        </Grid>
                     </DockPanel>
-                    <Border x:Name="PreviewImageSurface" Grid.Row="1" Background="#16151B" ClipToBounds="True" CornerRadius="7"
+                    <Border x:Name="PreviewImageSurface" Grid.Row="1" Classes="post-media-only" Background="#16151B" ClipToBounds="True" CornerRadius="7"
                             SwipeGesture="OnPreviewSwipe" SwipeGestureEnded="OnPreviewSwipeEnded">
                         <Border.GestureRecognizers>
                             <gestures:SwipeGestureRecognizer CanHorizontallySwipe="True" Threshold="18"/>
                         </Border.GestureRecognizers>
                         <controls:RemoteImage Request="{Binding SelectedPreview}" DecodeSize="960"/>
                     </Border>
-                    <StackPanel Grid.Row="2" Spacing="8">
-                        <Grid ColumnDefinitions="*,Auto,1.2*" ColumnSpacing="6">
-                            <Button x:Name="DownloadButton" Classes="gallery-action primary" HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Center" Click="OnDownloadClick"
-                                    IsEnabled="{Binding !IsDownloading}" Content="{i18n:Translate Library_Download}"/>
-                            <Button Grid.Column="1" x:Name="SaveAsButton" Classes="gallery-action desktop-only" Content="…"
-                                    MinWidth="34" HorizontalContentAlignment="Center" Click="OnSaveAsClick"
-                                    IsEnabled="{Binding !IsDownloading}"
-                                    ToolTip.Tip="{i18n:Translate Library_SaveAsShortcut}"
-                                    AutomationProperties.Name="{i18n:Translate Library_SaveAs}"/>
-                            <Button Grid.Column="2" x:Name="FavoriteButton" Classes="gallery-action"
-                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Click="OnFavoriteClick" IsEnabled="{Binding CanToggleFavorite}"
-                                    Content="{Binding FavoriteAction}"/>
-                            <Button Grid.Column="1" x:Name="PreviewOptionsButton" Classes="gallery-action mobile-only"
-                                    HorizontalContentAlignment="Center" AutomationProperties.Name="{i18n:Translate Library_DownloadOptions}">
-                                <PathIcon Width="17" Height="17" Data="M3,10 A2,2 0 1 0 3,14 A2,2 0 1 0 3,10 M12,10 A2,2 0 1 0 12,14 A2,2 0 1 0 12,10 M21,10 A2,2 0 1 0 21,14 A2,2 0 1 0 21,10"/>
+                    <Grid Grid.Row="2" Classes="post-media-only" RowDefinitions="Auto,Auto" RowSpacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <Button x:Name="DownloadButton" Classes="gallery-action icon-action primary" Click="OnDownloadClick"
+                                    IsEnabled="{Binding !IsDownloading}" AutomationProperties.Name="{i18n:Translate Library_Download}">
+                                <PathIcon Width="18" Height="18" Data="{StaticResource DownloadIcon}"/>
+                            </Button>
+                            <Button x:Name="FavoriteButton" Classes="gallery-action icon-action" Click="OnFavoriteClick"
+                                    IsEnabled="{Binding CanToggleFavorite}" AutomationProperties.Name="{Binding FavoriteAction}">
+                                <Grid Width="18" Height="18">
+                                    <PathIcon IsVisible="{Binding !IsSelectedFavorite}" Data="{StaticResource FavoriteIcon}"/>
+                                    <PathIcon IsVisible="{Binding IsSelectedFavorite}" Foreground="#F3CE83" Data="{StaticResource FavoriteFilledIcon}"/>
+                                </Grid>
+                            </Button>
+                            <Button Classes="gallery-action icon-action" IsVisible="{Binding CanPlayVideo}" Click="OnPlayVideo"
+                                    AutomationProperties.Name="{i18n:Translate Gallery_PlayVideo}" ToolTip.Tip="{i18n:Translate Gallery_PlayVideo}">
+                                <PathIcon Width="16" Height="16" Data="{StaticResource PlayIcon}"/>
+                            </Button>
+                            <Button Classes="gallery-action icon-action" IsVisible="{Binding CanOpenImage}" Click="OnOpenImage"
+                                    AutomationProperties.Name="{i18n:Translate Gallery_OpenImage}" ToolTip.Tip="{i18n:Translate Gallery_OpenImage}">
+                                <PathIcon Width="17" Height="17" Data="{StaticResource EnlargeIcon}"/>
+                            </Button>
+                            <Button Classes="gallery-action icon-action" Click="OnOpenPost"
+                                    AutomationProperties.Name="{i18n:Translate Gallery_OpenPost}" ToolTip.Tip="{i18n:Translate Gallery_OpenPost}">
+                                <PathIcon Width="17" Height="17" Data="{StaticResource ExternalIcon}"/>
+                            </Button>
+                            <Button x:Name="PreviewOptionsButton" Classes="gallery-action icon-action"
+                                    AutomationProperties.Name="{i18n:Translate Library_DownloadOptions}" ToolTip.Tip="{i18n:Translate Library_DownloadOptions}">
+                                <PathIcon Width="18" Height="18" Data="{StaticResource MoreIcon}"/>
                                 <Button.Flyout>
-                                    <Flyout>
+                                    <Flyout Placement="TopEdgeAlignedRight">
                                         <StackPanel Spacing="8" MinWidth="190">
                                             <Button Classes="gallery-action" MinHeight="44" HorizontalAlignment="Stretch" Click="OnPreviewSaveAs"
                                                     IsEnabled="{Binding !IsDownloading}" Content="{i18n:Translate Library_SaveAs}"/>
@@ -488,72 +594,102 @@
                                     </Flyout>
                                 </Button.Flyout>
                             </Button>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center"
+                                    IsVisible="{Binding HasMultipleMedia}">
+                            <Button Classes="gallery-action icon-action" Command="{Binding PreviousMediaCommand}"
+                                    IsEnabled="{Binding HasPreviousMedia}" AutomationProperties.Name="{i18n:Translate Gallery_Previous}"
+                                    ToolTip.Tip="{i18n:Translate Gallery_Previous}">
+                                <PathIcon Width="13" Height="13" Data="{StaticResource PreviousIcon}"/>
+                            </Button>
+                            <TextBlock Text="{Binding MediaPosition}" Foreground="#D7C5E3" VerticalAlignment="Center"/>
+                            <Button Classes="gallery-action icon-action" Command="{Binding NextMediaCommand}"
+                                    IsEnabled="{Binding HasNextMedia}" AutomationProperties.Name="{i18n:Translate Gallery_Next}"
+                                    ToolTip.Tip="{i18n:Translate Gallery_Next}">
+                                <PathIcon Width="13" Height="13" Data="{StaticResource NextIcon}"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <Border x:Name="PostTagPanel" Grid.Row="1" Grid.RowSpan="2" Classes="post-tags-only"
+                            BorderBrush="#40374C" BorderThickness="0,1,0,0" Padding="0,9,0,0">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                            <WrapPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,13,4">
+                                    <PathIcon Width="11" Height="11" Foreground="{StaticResource TagIncludeBrush}" Data="{StaticResource TagIncludeIcon}"/>
+                                    <TextBlock Text="{i18n:Translate Gallery_PostTagInclude}" Foreground="{StaticResource TagIncludeBrush}" FontSize="12"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,13,4">
+                                    <PathIcon Width="11" Height="11" Foreground="{StaticResource TagBlockBrush}" Data="{StaticResource TagBlockIcon}"/>
+                                    <TextBlock Text="{i18n:Translate Gallery_PostTagBlock}" Foreground="{StaticResource TagBlockBrush}" FontSize="12"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,0,4">
+                                    <PathIcon Width="11" Height="11" Foreground="{StaticResource TagNeutralBrush}" Data="{StaticResource TagNeutralIcon}"/>
+                                    <TextBlock Text="{i18n:Translate Gallery_PostTagNeutral}" Foreground="{StaticResource TagNeutralBrush}" FontSize="12"/>
+                                </StackPanel>
+                            </WrapPanel>
+                            <ScrollViewer x:Name="PreviewTagScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
+                                          VerticalScrollBarVisibility="Auto"
+                                          AutomationProperties.Name="{i18n:Translate Gallery_PostTags}">
+                                <ItemsControl x:Name="PreviewTags" ItemsSource="{Binding SelectedTagItems}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PostTagViewModel">
+                                            <Button Classes="tag" Classes.included="{Binding IsIncluded}" Classes.blocked="{Binding IsBlocked}"
+                                                    Click="OnTagClick" AutomationProperties.Name="{Binding Name}"
+                                                    AutomationProperties.ItemStatus="{Binding FilterLabel}"
+                                                    AutomationProperties.HelpText="{Binding CategoryLabel}" ToolTip.Tip="{Binding CategoryLabel}"
+                                                    Foreground="{Binding Foreground}" InputElement.IsHoldingEnabled="True">
+                                                <Button.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem Header="{i18n:Translate TagBlocks_PreviewAdd}" CommandParameter="{Binding Name}"
+                                                                  Click="OnQueuePreviewTagBlock"/>
+                                                        <MenuItem Header="{i18n:Translate TagBlocks_PreviewAddGlobal}" CommandParameter="{Binding Name}"
+                                                                  Tag="global" Click="OnQueuePreviewTagBlock"/>
+                                                        <MenuItem Header="{i18n:Translate SearchLibrary_SaveTag}" CommandParameter="{Binding Name}"
+                                                                  Click="OnSavePreviewTag"/>
+                                                    </ContextMenu>
+                                                </Button.ContextMenu>
+                                                <Grid ColumnDefinitions="12,*" ColumnSpacing="6">
+                                                    <Panel Height="13" Width="12">
+                                                        <PathIcon Width="10" Height="10" IsVisible="{Binding IsNeutral}"
+                                                                  Foreground="{StaticResource TagNeutralBrush}" Data="{StaticResource TagNeutralIcon}"/>
+                                                        <PathIcon Width="11" Height="11" IsVisible="{Binding IsIncluded}"
+                                                                  Foreground="{StaticResource TagIncludeBrush}" Data="{StaticResource TagIncludeIcon}"/>
+                                                        <PathIcon Width="11" Height="11" IsVisible="{Binding IsBlocked}"
+                                                                  Foreground="{StaticResource TagBlockBrush}" Data="{StaticResource TagBlockIcon}"/>
+                                                    </Panel>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center"/>
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock Grid.Row="1" IsVisible="{Binding !HasSelectedTagItems}" IsHitTestVisible="False"
+                                       Text="{i18n:Translate Gallery_PostTagsEmpty}" Foreground="#C5BDD1"/>
+                            <TextBlock x:Name="PostTagError" Grid.Row="2" IsVisible="False" TextWrapping="Wrap"
+                                       Text="{i18n:Translate Gallery_PostTagsFailed}" Foreground="{StaticResource TagBlockBrush}"
+                                       AutomationProperties.LiveSetting="Polite"/>
                         </Grid>
-                        <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8" IsVisible="{Binding HasMultipleMedia}">
-                            <Button Classes="gallery-action" Content="{i18n:Translate Gallery_Previous}"
-                                    Command="{Binding PreviousMediaCommand}" IsEnabled="{Binding HasPreviousMedia}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding MediaPosition}" VerticalAlignment="Center"/>
-                            <Button Grid.Column="2" Classes="gallery-action" HorizontalAlignment="Right"
-                                    Content="{i18n:Translate Gallery_Next}"
-                                    Command="{Binding NextMediaCommand}" IsEnabled="{Binding HasNextMedia}"/>
-                        </Grid>
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                            <Button Classes="gallery-action" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Content="{i18n:Translate Gallery_PlayVideo}"
-                                    IsVisible="{Binding CanPlayVideo}" Click="OnPlayVideo"/>
-                            <Button Classes="gallery-action" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Content="{i18n:Translate Gallery_OpenImage}" Click="OnOpenImage"
-                                    IsVisible="{Binding CanOpenImage}"/>
-                            <Button Grid.Column="1" Classes="gallery-action"
-                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Content="{i18n:Translate Gallery_OpenPost}" Click="OnOpenPost"/>
-                        </Grid>
-                    </StackPanel>
-                    <ScrollViewer x:Name="PreviewTagScroll" Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl x:Name="PreviewTags" ItemsSource="{Binding SelectedTagItems}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:PostTagViewModel">
-                                    <Button Classes="tag" Click="OnTagClick" AutomationProperties.Name="{Binding Name}"
-                                            AutomationProperties.HelpText="{Binding CategoryLabel}" ToolTip.Tip="{Binding CategoryLabel}"
-                                            Foreground="{Binding Foreground}" InputElement.IsHoldingEnabled="True">
-                                        <Button.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="{i18n:Translate TagBlocks_PreviewAdd}" CommandParameter="{Binding Name}"
-                                                          Click="OnQueuePreviewTagBlock"/>
-                                                <MenuItem Header="{i18n:Translate TagBlocks_PreviewAddGlobal}" CommandParameter="{Binding Name}"
-                                                          Tag="global" Click="OnQueuePreviewTagBlock"/>
-                                                <MenuItem Header="{i18n:Translate SearchLibrary_SaveTag}" CommandParameter="{Binding Name}"
-                                                          Click="OnSavePreviewTag"/>
-                                            </ContextMenu>
-                                        </Button.ContextMenu>
-                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                    </Border>
                 </Grid>
             </Border>
         </Grid>
 
-        <Border Grid.Row="3" Background="#1D1D29" BorderBrush="#3A3747" BorderThickness="0,1,0,0">
+        <Border Grid.Row="4" Background="#1D1D29" BorderBrush="#3A3747" BorderThickness="0,1,0,0">
             <StackPanel>
-                <Grid Classes="gallery-chrome" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14" MinHeight="46" Margin="16,0">
+                <Grid Classes="gallery-chrome" ColumnDefinitions="*,Auto" ColumnSpacing="14" MinHeight="36" Margin="16,0">
                     <TextBlock x:Name="GalleryStatus" Text="{Binding Status}" VerticalAlignment="Center"
                                IsVisible="{Binding !IsEmpty}" TextWrapping="Wrap"
                                Foreground="#DED8E5" AutomationProperties.LiveSetting="Polite"/>
-                    <StackPanel Grid.Column="2" IsVisible="{Binding CanShowMore}" IsEnabled="{Binding !IsLoading}">
+                    <StackPanel Grid.Column="1" IsVisible="{Binding CanShowMore}" IsEnabled="{Binding !IsLoading}">
                         <Button Classes="gallery-action" VerticalAlignment="Center" IsVisible="{Binding PageScanPaused}"
                                 Click="OnMoreClick" Content="{i18n:Translate Gallery_ContinueSearch}"/>
                         <Button Classes="gallery-action" VerticalAlignment="Center" IsVisible="{Binding LoadFailed}"
                                 Click="OnMoreClick" Content="{i18n:Translate Gallery_Retry}"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Classes="desktop-hint" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                        <TextBlock Text="{i18n:Translate Library_DownloadShortcut}" FontSize="12" Foreground="#C5BDD1"/>
-                        <TextBlock Text="{i18n:Translate Library_FavoriteShortcut}" FontSize="12" Foreground="#C5BDD1"/>
                     </StackPanel>
                 </Grid>
                 <Border IsVisible="{Binding HasActionMessage}" Background="#2B2537"

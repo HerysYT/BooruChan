@@ -119,7 +119,7 @@ public sealed class RemoteImage : Panel
         bool usingFallback = false;
         try
         {
-            var pending = loader.LoadAsync(request.Url, request.Width, request.Height, DecodeSize, IsThumbnail, token);
+            var pending = LoadPrimaryAsync(loader, request, token);
             if (!IsThumbnail && !pending.IsCompletedSuccessfully && request.Fallback is { } preview && preview != request.Url)
             {
                 try
@@ -139,10 +139,10 @@ public sealed class RemoteImage : Panel
                 }
             }
 
-            Bitmap bitmap;
+            (Bitmap Bitmap, GifAnimation? Animation) result;
             try
             {
-                bitmap = await pending;
+                result = await pending;
             }
             catch (Exception) when (!token.IsCancellationRequested && request.Fallback is { } fallback && fallback != request.Url)
             {
@@ -152,12 +152,26 @@ public sealed class RemoteImage : Panel
                     _retry.IsVisible = true;
                     return;
                 }
-                bitmap = await loader.LoadAsync(fallback, 0, 0, DecodeSize, true, token);
+                result = (await loader.LoadAsync(fallback, 0, 0, DecodeSize, true, token), null);
             }
 
-            Display(bitmap, load, token);
+            using var animation = result.Animation;
+            Display(result.Bitmap, load, token);
             if (usingFallback && ReferenceEquals(_load, load) && !token.IsCancellationRequested)
                 _retry.IsVisible = true;
+
+            if (animation is not null)
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    await Task.Delay(animation.CurrentDelay, token);
+                    while (!IsEffectivelyVisible)
+                        await Task.Delay(250, token);
+
+                    var frame = await Task.Run(animation.DecodeNext, token);
+                    Display(frame, load, token);
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -175,6 +189,14 @@ public sealed class RemoteImage : Panel
                 _load = null;
             load.Dispose();
         }
+    }
+
+    private async Task<(Bitmap Bitmap, GifAnimation? Animation)> LoadPrimaryAsync(ImageLoader loader,
+        ImageRequest request, CancellationToken token)
+    {
+        if (!IsThumbnail && request.AnimateGif)
+            return await loader.LoadAnimatedPreviewAsync(request.Url, request.Width, request.Height, DecodeSize, token);
+        return (await loader.LoadAsync(request.Url, request.Width, request.Height, DecodeSize, IsThumbnail, token), null);
     }
 
     private void Display(Bitmap bitmap, CancellationTokenSource load, CancellationToken token)

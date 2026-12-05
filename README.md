@@ -13,15 +13,23 @@ Fork de [KinoshitaProductions.BooruNav.NET](https://github.com/KinoshitaProducti
 
 A galeria abre no Safebooru na primeira execução. O seletor mantém as tags da busca ao trocar de booru. Use o **X** no campo para limpar as tags. No Windows, use **Ctrl+Z** para desfazer. Role até perto do fim da galeria para carregar mais posts automaticamente. Use sublinhado dentro de tags compostas, como `round_glasses`, e separe tags diferentes com espaços.
 
-Na prévia, as cores indicam o tipo de tag. Artistas aparecem primeiro, seguidos pelos metadados. As demais tags aparecem em ordem alfabética. No Android, deslize sobre a imagem para passar entre as mídias e os posts. Os botões de seta também navegam pelos posts.
+Na prévia, abra **Tags** pelo ícone no canto superior direito. Cada toque alterna entre incluir a tag na busca (**+**), bloqueá-la no booru do post (**−**) e deixá-la neutra (**○**). Marque quantas quiser e use o botão de confirmação ou volte para aplicar as mudanças e atualizar a galeria. As cores indicam o tipo de tag. Artistas aparecem primeiro, seguidos pelos metadados. As demais tags ficam em ordem alfabética.
 
-Use **Classificação** para marcar as categorias visíveis e **Configurar** para editar o perfil do site. No Gelbooru, informe o ID e a chave da API da sua própria conta. Em **Favoritos**, use **Exportar** e **Importar** para transferir a coleção em JSON.
+No Android, deslize sobre a imagem para passar entre as mídias e os posts. Os botões de seta também navegam pelos posts.
+
+Abra um post para reproduzir o GIF no Windows ou no Android. As miniaturas da galeria ficam estáticas. Os downloads individuais e em lote preservam o formato e a resolução do arquivo original disponibilizado pelo site. Se o original estiver indisponível, o app informa a falha.
+
+Use **Adicionar booru** e informe o domínio, como `exemplo.org`. O app acrescenta HTTPS, detecta DAPI ou Danbooru e usa o domínio como nome se o campo estiver vazio. Sites com API pública funcionam com as credenciais em branco. Quando o site exigir autenticação, abra **Configurar** para informar seu usuário ou ID e sua chave. Se a detecção falhar, o tipo de API pode ser escolhido manualmente.
+
+Use **Classificação** para marcar as categorias visíveis e **Configurar** para editar o perfil do site. Em **Favoritos**, use **Exportar** e **Importar** para transferir a coleção em JSON.
 
 Abra **Tags bloqueadas** no menu da galeria e escolha **Todos os boorus** ou o site atual. Digite `-bara` para ocultar posts com essa tag ou `+landscape` para mostrar apenas posts com essa tag. Separe várias entradas por espaços. Clique em uma tag da lista para alternar entre **Negativo**, **Positivo** e **Desativado**. Cada regra do site prevalece sobre a regra global da mesma tag. O filtro vale na galeria, nos favoritos exibidos e nos downloads. Para excluir uma tag de uma única busca, digite `-bara` no campo de busca.
 
 Use o botão de marcador ao lado de **Buscar** para abrir a **Biblioteca de buscas**. Salve uma tag ou uma consulta com várias tags no booru atual. Em **Buscas recentes**, você pode ativar e limpar o histórico de buscas. Em **Downloads**, abra **Histórico de downloads** para ver os arquivos individuais e o resultado de cada lote.
 
-Em **Download em lote**, selecione posts da galeria ou use **Baixar tudo das tags**. Digite uma ou mais tags, como `landscape round_glasses`, e escolha uma pasta. O app percorre as páginas disponíveis no booru selecionado com os filtros ativos e salva as mídias originais. Repita o lote na mesma pasta para pular os arquivos já salvos.
+Para baixar posts da galeria, abra **Selecionar posts** pelo ícone de caixa marcada. Marque os posts, clique no ícone de download da faixa de seleção e confirme.
+
+No menu **Download em lote**, use **Baixar tudo das tags**. Digite uma ou mais tags, como `landscape round_glasses`, e escolha uma pasta. O app percorre as páginas disponíveis no booru selecionado com os filtros ativos e salva as mídias originais. Repita o lote na mesma pasta para pular os arquivos já salvos.
 
 No Android, **Baixar** abre o seletor do sistema na primeira vez. Escolha ou crie uma subpasta e toque em **Usar esta pasta**. O app lembra o destino para downloads individuais e em lote. Para trocar, use **Pasta de downloads** no menu de opções da prévia ou no menu de lote. **Salvar como…** permite escolher o nome e o local de um arquivo.
 

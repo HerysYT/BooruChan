@@ -1,11 +1,29 @@
 using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
 using KinoshitaProductions.BooruNav.Boorus;
 using KinoshitaProductions.BooruNav.Localization;
 
 namespace KinoshitaProductions.BooruNav.ViewModels;
 
-public sealed record PostTagViewModel(string Name, TagCategory Category)
+public sealed partial class PostTagViewModel(string name, TagCategory category) : ObservableObject
 {
+    public string Name { get; } = name;
+    public TagCategory Category { get; } = category;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNeutral), nameof(IsIncluded), nameof(IsBlocked), nameof(FilterLabel))]
+    private PostTagFilterMode _mode;
+
+    public bool IsNeutral => Mode == PostTagFilterMode.Neutral;
+    public bool IsIncluded => Mode == PostTagFilterMode.Include;
+    public bool IsBlocked => Mode == PostTagFilterMode.Block;
+    public string FilterLabel => LocalizationService.Instance.Get(Mode switch
+    {
+        PostTagFilterMode.Include => "Gallery_PostTagInclude",
+        PostTagFilterMode.Block => "Gallery_PostTagBlock",
+        _ => "Gallery_PostTagNeutral"
+    });
+
     public string? CategoryLabel => Category == TagCategory.Unknown ? null :
         LocalizationService.Instance.Get("Gallery_TagCategory" + Category);
 

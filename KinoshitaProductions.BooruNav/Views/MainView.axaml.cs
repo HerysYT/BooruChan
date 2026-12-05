@@ -43,6 +43,7 @@ public partial class MainView : UserControl
         };
         DataContextChanged += (_, _) =>
         {
+            ClosePostTagPanel();
             Gallery?.ClearBulkSelection();
             CancelThumbnailPrefetch();
             DismissTagSuggestions();
@@ -93,6 +94,13 @@ public partial class MainView : UserControl
                 CloseTagBlocks();
                 e.Handled = true;
             }
+            return;
+        }
+
+        if (_postTagTarget is not null)
+        {
+            if (e.Key is Key.Escape or Key.BrowserBack)
+                OnPreviewBackRequested(sender, e);
             return;
         }
 
@@ -151,10 +159,9 @@ public partial class MainView : UserControl
             return;
         }
 
-        if (e.Key == Key.Escape && model.HasSelection)
+        if (e.Key is Key.Escape or Key.BrowserBack)
         {
-            model.ClosePreviewCommand.Execute(null);
-            e.Handled = true;
+            OnPreviewBackRequested(sender, e);
         }
     }
 
@@ -244,6 +251,9 @@ public partial class MainView : UserControl
 
     private void OnPaginationStateChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(MainViewModel.SelectedTagItems) or nameof(MainViewModel.ActiveBlockedTagCount) &&
+            sender is MainViewModel model)
+            RefreshPostTagModes(model);
         if (_paginationModel is { IsLoading: false } &&
             e.PropertyName is nameof(MainViewModel.IsLoading) or nameof(MainViewModel.IsFavoritesView))
             QueuePageCheck();
@@ -328,14 +338,15 @@ public partial class MainView : UserControl
 
     private void OnToggleBulkSelection(object? sender, RoutedEventArgs e)
     {
-        Gallery?.ToggleBulkSelection();
-        BulkDownloadButton.Flyout?.Hide();
+        if (Gallery is not { } model)
+            return;
+        model.ToggleBulkSelection();
+        (model.IsBulkSelecting ? ClearBulkSelectionButton : BulkSelectButton).Focus();
     }
 
     private void OnSelectAllBulkPosts(object? sender, RoutedEventArgs e)
     {
         Gallery?.SelectAllBulkPosts();
-        BulkDownloadButton.Flyout?.Hide();
     }
 
     private void OnPreviousPost(object? sender, RoutedEventArgs e) => MovePreview(-1);
@@ -394,9 +405,18 @@ public partial class MainView : UserControl
             e.Handled = true;
             return;
         }
-        if (Gallery is not { HasSelection: true } model)
+        if (Gallery is not { } model)
             return;
-        model.ClosePreviewCommand.Execute(null);
+        if (_postTagTarget is not null)
+            OnApplyPostTags(sender, e);
+        else if (BulkSaveSelectedButton.Flyout is { IsOpen: true } confirmation)
+            confirmation.Hide();
+        else if (model.IsBulkSelecting)
+            OnToggleBulkSelection(sender, e);
+        else if (model.HasSelection)
+            model.ClosePreviewCommand.Execute(null);
+        else
+            return;
         e.Handled = true;
     }
 
@@ -412,23 +432,6 @@ public partial class MainView : UserControl
             GalleryScroll.Offset = new Vector(0, rowStart);
         else if (rowStart + RowHeight > y + viewport)
             GalleryScroll.Offset = new Vector(0, rowStart + RowHeight - viewport);
-    }
-
-    private async void OnTagClick(object? sender, RoutedEventArgs e)
-    {
-        if (Gallery is not { SelectedPost: { } post } model ||
-            sender is not Button { DataContext: PostTagViewModel tag })
-            return;
-
-        foreach (var site in model.Sites)
-        {
-            if (site.Id != post.SiteId)
-                continue;
-            await Task.WhenAll(SwitchBooruAsync(site, tag.Name), RecordSubmittedSearchAsync(model, site.Id, tag.Name));
-            SearchBox.Focus();
-            return;
-        }
-        model.ActionMessage = LocalizationService.Instance.Get("Booru_SourceRemoved");
     }
 
     private async void OnPlayVideo(object? sender, RoutedEventArgs e)
@@ -475,7 +478,7 @@ public partial class MainView : UserControl
             Content = new RemoteImage
             {
                 DecodeSize = 3200,
-                Request = new ImageRequest(media.MediaUrl, media.PreviewUrl, media.Width, media.Height)
+                Request = new ImageRequest(media.MediaUrl, media.PreviewUrl, media.Width, media.Height, AnimateGif: true)
             }
         };
         viewer.KeyDown += (_, args) =>
@@ -539,6 +542,7 @@ public partial class MainView : UserControl
             _touchTopLevel.BackRequested -= OnPreviewBackRequested;
         _touchTopLevel = null;
         _previewSwipe = default;
+        ClosePostTagPanel();
         ObserveRatingModel(null);
         ObservePagination(null);
         DismissTagSuggestions();

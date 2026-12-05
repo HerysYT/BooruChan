@@ -34,7 +34,60 @@ public sealed class ImageLoader(HttpClient client) : IDisposable
         byte[] data = await GetBytesAsync(url, thumbnail, cancellationToken).ConfigureAwait(false);
         var bitmap = await DecodeCachedAsync(url, data, thumbnail ? 0 : width, thumbnail ? 0 : height,
             decodeSize, cancellationToken).ConfigureAwait(false);
-        if (!thumbnail && data.Length <= PreviewCacheLimit)
+        if (!thumbnail)
+            RememberPreview(url, data);
+        return bitmap;
+    }
+
+    internal async Task<(Bitmap Bitmap, GifAnimation? Animation)> LoadAnimatedPreviewAsync(Uri url, int width,
+        int height, int decodeSize, CancellationToken token)
+    {
+        byte[] data = await GetBytesAsync(url, false, token).ConfigureAwait(false);
+        if (GifAnimation.IsGif(data))
+        {
+            var first = await Task.Run(() => OpenAnimation(data, decodeSize), token).ConfigureAwait(false);
+            if (first is { } animated)
+            {
+                if (token.IsCancellationRequested)
+                {
+                    animated.Bitmap.Dispose();
+                    animated.Animation.Dispose();
+                    token.ThrowIfCancellationRequested();
+                }
+
+                RememberPreview(url, data);
+                return animated;
+            }
+        }
+
+        var bitmap = await DecodeCachedAsync(url, data, width, height, decodeSize, token).ConfigureAwait(false);
+        RememberPreview(url, data);
+        return (bitmap, null);
+    }
+
+    private static (Bitmap Bitmap, GifAnimation Animation)? OpenAnimation(byte[] data, int decodeSize)
+    {
+        if (GifAnimation.TryOpen(data, decodeSize) is not { } animation)
+            return null;
+        try
+        {
+            return (animation.DecodeNext(), animation);
+        }
+        catch (InvalidDataException)
+        {
+            animation.Dispose();
+            return null;
+        }
+        catch
+        {
+            animation.Dispose();
+            throw;
+        }
+    }
+
+    private void RememberPreview(Uri url, byte[] data)
+    {
+        if (data.Length <= PreviewCacheLimit)
         {
             lock (_sync)
             {
@@ -42,7 +95,6 @@ public sealed class ImageLoader(HttpClient client) : IDisposable
                     _lastPreview = (url, data);
             }
         }
-        return bitmap;
     }
 
     internal Stream? TryOpenCachedPreview(Uri url)

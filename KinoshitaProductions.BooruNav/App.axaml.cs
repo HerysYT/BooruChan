@@ -1,9 +1,16 @@
 using System;
+using System.IO;
+using System.Net;
+using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using CommunityToolkit.Mvvm.Messaging;
+using KinoshitaProductions.BooruNav.Boorus;
+using KinoshitaProductions.BooruNav.Gallery;
 using KinoshitaProductions.BooruNav.Localization;
+using KinoshitaProductions.BooruNav.Media;
+using KinoshitaProductions.BooruNav.Nozomi;
 using KinoshitaProductions.BooruNav.Presentation;
 using KinoshitaProductions.BooruNav.ViewModels;
 using KinoshitaProductions.BooruNav.Views;
@@ -23,7 +30,7 @@ public partial class App : Application
     /// Whether the runtime device-switcher overlay is shown. A plain switch for now — replace this
     /// with a persisted user setting when one exists.
     /// </summary>
-    public static bool ShowDeviceSwitcher { get; set; } = true;
+    public static bool ShowDeviceSwitcher { get; set; }
 
     public override void Initialize()
     {
@@ -51,8 +58,9 @@ public partial class App : Application
             singleViewPlatform.MainView = new ShellView { DataContext = shell };
         }
 
-        // Splash is already shown (set in the shell ctor); kick off warmup, then it routes itself.
-        _ = shell.InitializeAsync();
+        // The gallery is already visible while the catalog and first page load.
+        if (ApplicationLifetime is not null)
+            _ = shell.InitializeAsync();
 
         base.OnFrameworkInitializationCompleted();
     }
@@ -63,14 +71,33 @@ public partial class App : Application
         services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
         services.AddSingleton<IViewportService, ViewportService>();
         services.AddSingleton<IThemeService, ThemeService>();
-        services.AddSingleton<IAppState, AppState>();
         services.AddSingleton<ILocalizationService>(LocalizationService.Instance);
+        services.AddSingleton(_ => new NozomiClient());
+        services.AddSingleton(_ => new RemoteBooruClient(CreateHttpClient(DecompressionMethods.All, allowRedirects: false)));
+        services.AddSingleton(_ => new BooruTagClient(CreateHttpClient(DecompressionMethods.All, allowRedirects: false)));
+        services.AddSingleton(_ => new BooruCatalogStore(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "boorus.json")));
+        services.AddSingleton(_ => new ImageLoader(CreateHttpClient(DecompressionMethods.All, mediaReferer: true)));
+        services.AddSingleton(_ => new MediaDownloader(CreateHttpClient(DecompressionMethods.None, mediaReferer: true)));
+        services.AddSingleton(_ => new FavoriteStore(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "favorites.json")));
 
         services.AddSingleton<ShellViewModel>();
-        services.AddTransient<SplashViewModel>();
-        services.AddTransient<WelcomeViewModel>();
         services.AddTransient<MainViewModel>();
         services.AddTransient<DeviceSwitcherViewModel>();
         services.AddTransient<LanguageSelectorViewModel>();
+    }
+
+    private static HttpClient CreateHttpClient(DecompressionMethods decompression, bool mediaReferer = false, bool allowRedirects = true)
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = decompression,
+            AllowAutoRedirect = allowRedirects,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+        };
+        var client = new HttpClient(mediaReferer ? new MediaRefererHandler(handler) : handler);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(NozomiClient.UserAgent);
+        return client;
     }
 }

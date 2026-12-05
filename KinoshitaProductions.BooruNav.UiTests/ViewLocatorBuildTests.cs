@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Avalonia.Headless.XUnit;
 using KinoshitaProductions.BooruNav;
 using KinoshitaProductions.BooruNav.ViewModels;
@@ -14,7 +15,7 @@ public class ViewLocatorBuildTests
     [AvaloniaFact]
     public void Build_maps_a_view_model_to_its_view()
     {
-        var control = _locator.Build(new MainViewModel());
+        var control = _locator.Build(BooruNav.App.Services.GetRequiredService<MainViewModel>());
 
         control.ShouldBeOfType<MainView>();
     }

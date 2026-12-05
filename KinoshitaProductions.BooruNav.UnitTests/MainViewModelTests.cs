@@ -1,3 +1,5 @@
+using KinoshitaProductions.BooruNav.Localization;
+using KinoshitaProductions.BooruNav.Nozomi;
 using KinoshitaProductions.BooruNav.ViewModels;
 using Shouldly;
 using Xunit;
@@ -7,35 +9,30 @@ namespace KinoshitaProductions.BooruNav.UnitTests;
 public class MainViewModelTests
 {
     [Fact]
-    public void Greeting_has_expected_default()
+    public void Preview_survives_gallery_reflow_and_resets_on_post_change()
     {
-        var vm = new MainViewModel();
+        using var client = new NozomiClient();
+        var model = new MainViewModel(client, LocalizationService.Instance);
+        var imageUri = new Uri("https://fixture.invalid/image.webp");
+        var videoUri = new Uri("https://fixture.invalid/video.webm");
+        var image = new NozomiMedia(imageUri, imageUri, imageUri, false, 640, 480, "png");
+        var video = new NozomiMedia(imageUri, imageUri, videoUri, true, 640, 480, "webm");
+        var original = new NozomiPost(123, [image, video], []);
+        var next = new NozomiPost(124, [image], []);
 
-        vm.Greeting.ShouldBe("Welcome to Avalonia!");
-    }
+        model.ShowPreview(original);
+        model.NextMediaCommand.Execute(null);
+        model.SetColumns(3);
 
-    [Fact]
-    public void Setting_Greeting_raises_PropertyChanged()
-    {
-        var vm = new MainViewModel();
-        var changed = new List<string?>();
-        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        model.SelectedPost.ShouldBeSameAs(original);
+        model.SelectedMedia.ShouldBeSameAs(video);
+        model.HasPreviousMedia.ShouldBeTrue();
+        model.HasNextMedia.ShouldBeFalse();
 
-        vm.Greeting = "Hello";
-
-        vm.Greeting.ShouldBe("Hello");
-        changed.ShouldContain(nameof(MainViewModel.Greeting));
-    }
-
-    [Fact]
-    public void Setting_Greeting_to_the_same_value_does_not_raise()
-    {
-        var vm = new MainViewModel();
-        var raised = 0;
-        vm.PropertyChanged += (_, _) => raised++;
-
-        vm.Greeting = vm.Greeting; // SetProperty short-circuits on equal values
-
-        raised.ShouldBe(0);
+        model.ShowPreview(next);
+        model.SelectedMedia.ShouldBeSameAs(image);
+        model.HasMultipleMedia.ShouldBeFalse();
+        model.ClosePreviewCommand.Execute(null);
+        model.SelectedPreview.ShouldBeNull();
     }
 }

@@ -6,10 +6,11 @@ using Avalonia.Android;
 namespace KinoshitaProductions.BooruNav.Android;
 
 [Activity(
-    Label = "KinoshitaProductions.BooruNav.Android",
+    Label = "Booruちゃん",
     Theme = "@style/MyTheme.NoActionBar",
-    Icon = "@drawable/icon",
+    Icon = "@drawable/booruchan",
     MainLauncher = true,
+    WindowSoftInputMode = global::Android.Views.SoftInput.AdjustResize,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 public class MainActivity : AvaloniaMainActivity
 {

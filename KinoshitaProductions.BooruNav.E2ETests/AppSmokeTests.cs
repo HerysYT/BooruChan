@@ -1,7 +1,10 @@
+using Microsoft.Extensions.DependencyInjection;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using KinoshitaProductions.BooruNav.Boorus;
+using KinoshitaProductions.BooruNav.Localization;
 using KinoshitaProductions.BooruNav.ViewModels;
 using KinoshitaProductions.BooruNav.Views;
 using Shouldly;
@@ -17,7 +20,8 @@ public class AppSmokeTests
 {
     private static MainWindow ShowMainWindow()
     {
-        var window = new MainWindow { DataContext = new MainViewModel() };
+        var shell = new ShellViewModel(BooruNav.App.Services.GetRequiredService<MainViewModel>());
+        var window = new MainWindow { DataContext = shell };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;
@@ -29,15 +33,24 @@ public class AppSmokeTests
         var window = ShowMainWindow();
 
         window.GetVisualDescendants().OfType<MainView>().Count().ShouldBe(1);
-        window.Title.ShouldBe("KinoshitaProductions.BooruNav");
+        window.GetVisualDescendants().OfType<WelcomeView>().ShouldBeEmpty();
+        var gallery = window.GetVisualDescendants().OfType<MainView>().Single();
+        var selector = gallery.FindControl<ComboBox>("BooruSelector").ShouldNotBeNull();
+        selector.Items.Count.ShouldBe(3);
+        selector.SelectedItem.ShouldBe(BooruSite.Safebooru);
+        gallery.FindControl<Button>("AddBooruButton")!.IsVisible.ShouldBeTrue();
+        window.Title.ShouldBe("Booruちゃん");
+        window.Close();
     }
 
     [AvaloniaFact]
-    public void Greeting_flows_end_to_end_to_the_rendered_text()
+    public void Gallery_status_flows_end_to_end_to_the_rendered_text()
     {
         var window = ShowMainWindow();
 
-        var greeting = window.GetVisualDescendants().OfType<TextBlock>().First();
-        greeting.Text.ShouldBe("Welcome to Avalonia!");
+        var gallery = window.GetVisualDescendants().OfType<MainView>().Single();
+        gallery.FindControl<TextBlock>("GalleryStatus")!.Text
+            .ShouldBe(LocalizationService.Instance.Get("Gallery_Ready"));
+        window.Close();
     }
 }

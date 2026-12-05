@@ -1,0 +1,239 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using KinoshitaProductions.BooruNav.Boorus;
+using Shouldly;
+using Xunit;
+
+namespace KinoshitaProductions.BooruNav.UnitTests;
+
+public sealed class RemoteBooruClientTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+    private static readonly BooruSite Dapi = new("Fixture", new Uri("https://fixture.invalid/booru/"), BooruEngine.Dapi);
+
+    [Fact]
+    public async Task Dapi_json_maps_relative_urls_and_zero_based_pagination()
+    {
+        using var handler = new FixtureHandler("""
+            [{"id":42,"file_url":"images/full.png","sample_url":"//cdn.fixture.invalid/sample.jpg",
+              "preview_url":"/thumb.jpg","width":640,"height":480,"tags":"landscape day day"}]
+            """);
+        using var http = new HttpClient(handler);
+        var page = await new RemoteBooruClient(http).SearchAsync(Dapi, "landscape -rain", 2, 1, Token);
+
+        handler.Url!.AbsolutePath.ShouldBe("/booru/index.php");
+        handler.Url.Query.ShouldContain("pid=2");
+        handler.Url.Query.ShouldContain("tags=landscape%20-rain");
+        handler.Url.Query.ShouldNotContain("api_key");
+        page.NextOffset.ShouldBe(3);
+        page.HasMore.ShouldBeTrue();
+        var post = page.Posts.Single();
+        post.MediaUrl.AbsoluteUri.ShouldBe("https://fixture.invalid/booru/images/full.png");
+        post.ThumbnailUrl.AbsoluteUri.ShouldBe("https://fixture.invalid/thumb.jpg");
+        post.PreviewUrl.AbsoluteUri.ShouldBe("https://cdn.fixture.invalid/sample.jpg");
+        post.PostUrl.AbsoluteUri.ShouldBe("https://fixture.invalid/booru/index.php?page=post&s=view&id=42");
+        post.SiteId.ShouldBe(Dapi.Id);
+        post.Tags.ShouldBe(new[] { "landscape", "day" });
+    }
+
+    [Fact]
+    public async Task Gelbooru_envelope_credentials_and_total_count_are_supported()
+    {
+        using var handler = new FixtureHandler("""
+            {"@attributes":{"count":31},"post":[
+              {"id":"51","file_url":"http://cdn.fixture.invalid/movie.webm","preview_url":"/poster.jpg",
+               "sample_url":"/sample.jpg","width":"1280","height":"720","tags":"scenery"}]}
+            """);
+        using var http = new HttpClient(handler);
+        DapiCredentials.TryParse(" &api_key=synthetic%26key%3Donly&user_id=123 ", out var userId, out var apiKey).ShouldBeTrue();
+        var site = Dapi with { UserId = userId, ApiKey = apiKey };
+        var page = await new RemoteBooruClient(http).SearchAsync(site, "", 1, 30, Token);
+
+        handler.Url!.Query.ShouldContain("user_id=123");
+        handler.Url.Query.ShouldContain("api_key=synthetic%26key%3Donly");
+        page.TotalCount.ShouldBe(31);
+        page.HasMore.ShouldBeFalse();
+        var post = page.Posts.Single();
+        post.IsVideo.ShouldBeTrue();
+        post.MediaUrl.Scheme.ShouldBe("https");
+        post.PreviewUrl.ShouldBe(post.ThumbnailUrl);
+        post.Width.ShouldBe(1280);
+    }
+
+    [Fact]
+    public async Task Dapi_xml_and_legacy_directory_image_paths_are_supported()
+    {
+        using var handler = new FixtureHandler("""
+            <?xml version="1.0"?><posts count="1" offset="0">
+              <post id="7" directory="123" image="abc123.png" width="100" height="200" tags="landscape" />
+            </posts>
+            """, "application/xml");
+        using var http = new HttpClient(handler);
+        var page = await new RemoteBooruClient(http).SearchAsync(Dapi, "", 0, 30, Token);
+
+        var post = page.Posts.Single();
+        post.MediaUrl.AbsoluteUri.ShouldBe("https://fixture.invalid/booru/images/123/abc123.png");
+        post.ThumbnailUrl.AbsoluteUri.ShouldBe("https://fixture.invalid/booru/thumbnails/123/thumbnail_abc123.jpg");
+        page.HasMore.ShouldBeFalse();
+        page.TotalCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Danbooru_uses_one_based_api_pages_and_basic_authentication()
+    {
+        using var handler = new FixtureHandler("""
+            [{"id":81,"file_url":"/original.avif","large_file_url":"/sample.jpg","preview_file_url":"/preview.jpg",
+              "image_width":1000,"image_height":1500,"file_ext":"avif","tag_string":"landscape sky"}]
+            """);
+        using var http = new HttpClient(handler);
+        var site = Dapi with { Engine = BooruEngine.Danbooru, UserId = "fixture-user", ApiKey = "fixture-key" };
+        var page = await new RemoteBooruClient(http).SearchAsync(site, "sky", 0, 30, Token);
+
+        handler.Url!.AbsolutePath.ShouldBe("/booru/posts.json");
+        handler.Url.Query.ShouldContain("page=1");
+        handler.Url.Query.ShouldNotContain("fixture-key");
+        handler.Authorization.ShouldBe("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("fixture-user:fixture-key")));
+        page.NextOffset.ShouldBe(1);
+        page.Posts.Single().PostUrl.AbsoluteUri.ShouldBe("https://fixture.invalid/booru/posts/81");
+        page.Posts.Single().Height.ShouldBe(1500);
+        page.Posts.Single().MediaItems.Single().Extension.ShouldBe("avif");
+    }
+
+    [Theory]
+    [InlineData(401)]
+    [InlineData(403)]
+    public async Task Authentication_errors_do_not_expose_credentials(int status)
+    {
+        using var handler = new FixtureHandler("synthetic-secret") { Status = (HttpStatusCode)status };
+        using var http = new HttpClient(handler);
+        var site = Dapi with { UserId = "fixture-user", ApiKey = "synthetic-secret" };
+        var error = await Should.ThrowAsync<BooruAuthenticationException>(() =>
+            new RemoteBooruClient(http).SearchAsync(site, "", 0, 30, Token));
+
+        error.ToString().ShouldNotContain("synthetic-secret");
+        error.ToString().ShouldNotContain("fixture-user");
+        handler.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("{\"success\":false,\"message\":\"API key required\"}")]
+    [InlineData("<response success=\"false\" reason=\"Missing api_key or user_id\" />")]
+    [InlineData("API key required to access this endpoint")]
+    public async Task Successful_http_responses_can_still_require_api_authentication(string body)
+    {
+        using var handler = new FixtureHandler(body);
+        using var http = new HttpClient(handler);
+        await Should.ThrowAsync<BooruAuthenticationException>(() =>
+            new RemoteBooruClient(http).SearchAsync(Dapi, "", 0, 30, Token));
+    }
+
+    [Fact]
+    public async Task Unavailable_or_unsupported_posts_do_not_end_pagination_early()
+    {
+        using var handler = new FixtureHandler("""
+            [{"id":1,"tags":"restricted"}, {"id":2,"file_url":"/animation.zip"}]
+            """);
+        using var http = new HttpClient(handler);
+        var page = await new RemoteBooruClient(http).SearchAsync(Dapi, "", 0, 2, Token);
+        page.Posts.ShouldBeEmpty();
+        page.HasMore.ShouldBeTrue();
+        page.NextOffset.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("{\"@attributes\":{\"count\":0}}")]
+    [InlineData("<posts count=\"0\" />")]
+    public async Task Empty_results_finish_pagination(string body)
+    {
+        using var handler = new FixtureHandler(body);
+        using var http = new HttpClient(handler);
+        var page = await new RemoteBooruClient(http).SearchAsync(Dapi, "", 4, 30, Token);
+        page.Posts.ShouldBeEmpty();
+        page.HasMore.ShouldBeFalse();
+        page.NextOffset.ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task Xml_external_entities_are_rejected()
+    {
+        using var handler = new FixtureHandler("""
+            <!DOCTYPE posts [<!ENTITY outside SYSTEM "file:///C:/never-read-fixture.txt">]>
+            <posts count="1"><post id="1" file_url="/image.jpg" tags="&outside;" /></posts>
+            """);
+        using var http = new HttpClient(handler);
+        await Should.ThrowAsync<InvalidDataException>(() =>
+            new RemoteBooruClient(http).SearchAsync(Dapi, "", 0, 30, Token));
+    }
+
+    [Fact]
+    public async Task Oversized_responses_are_rejected_before_parsing()
+    {
+        using var handler = new FixtureHandler("[]") { DeclaredLength = 8 * 1024 * 1024 + 1 };
+        using var http = new HttpClient(handler);
+        await Should.ThrowAsync<InvalidDataException>(() =>
+            new RemoteBooruClient(http).SearchAsync(Dapi, "", 0, 30, Token));
+    }
+
+    [Fact]
+    public async Task Unsafe_media_urls_are_skipped()
+    {
+        using var handler = new FixtureHandler("""
+            [{"id":1,"file_url":"file:///C:/private.jpg"},
+             {"id":2,"file_url":"https://secret@fixture.invalid/private.jpg"}]
+            """);
+        using var http = new HttpClient(handler);
+        (await new RemoteBooruClient(http).SearchAsync(Dapi, "", 0, 30, Token)).Posts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Cancellation_is_propagated_and_partial_credentials_are_not_sent()
+    {
+        using var handler = new FixtureHandler("[]");
+        using var http = new HttpClient(handler);
+        var client = new RemoteBooruClient(http);
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        cancelled.Cancel();
+        await Should.ThrowAsync<OperationCanceledException>(() => client.SearchAsync(Dapi, "", 0, 30, cancelled.Token));
+        await Should.ThrowAsync<BooruAuthenticationException>(() =>
+            client.SearchAsync(Dapi with { ApiKey = "incomplete" }, "", 0, 30, Token));
+        handler.Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Redirect_requires_updating_the_site_instead_of_replaying_credentials()
+    {
+        using var handler = new FixtureHandler("") { Status = HttpStatusCode.Redirect };
+        using var http = new HttpClient(handler);
+        await Should.ThrowAsync<InvalidDataException>(() =>
+            new RemoteBooruClient(http).SearchAsync(Dapi, "", 0, 30, Token));
+        handler.Count.ShouldBe(1);
+    }
+
+    private sealed class FixtureHandler(string body, string contentType = "application/json") : HttpMessageHandler
+    {
+        public Uri? Url { get; private set; }
+        public string? Authorization { get; private set; }
+        public int Count { get; private set; }
+        public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
+        public long? DeclaredLength { get; init; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Count++;
+            Url = request.RequestUri;
+            Authorization = request.Headers.Authorization?.ToString();
+            var response = new HttpResponseMessage(Status) { Content = new StringContent(body, Encoding.UTF8, contentType) };
+            if (DeclaredLength.HasValue)
+                response.Content.Headers.ContentLength = DeclaredLength;
+            return Task.FromResult(response);
+        }
+    }
+}

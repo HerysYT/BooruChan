@@ -38,6 +38,18 @@ ScaffoldingReadMe.txt
 
 # dotenv environment variables file
 .env
+.env.*
+!.env.example
+*.user
+*.suo
+*.pfx
+*.keystore
+*.jks
+keystore.properties
+boorus.json
+boorus.json.*
+favorites.json
+favorites.json.*
 
 # Others
 ~$*

@@ -92,9 +92,132 @@
     <value>Comenzar</value>
   </data>
   <data name="Welcome_Intro" xml:space="preserve">
-    <value>Bienvenido a Booru Nav</value>
+    <value>Bienvenido a Booruちゃん</value>
   </data>
   <data name="Welcome_Intro_Hint_Touch" xml:space="preserve">
     <value>Toca "Next" para comenzar</value>
   </data>
+  <data name="Gallery_Ready" xml:space="preserve"><value>Busca por etiquetas o deja el campo vacío para ver las publicaciones recientes.</value></data>
+  <data name="Gallery_Search" xml:space="preserve"><value>Buscar</value></data>
+  <data name="Gallery_SearchTags" xml:space="preserve"><value>Buscar por etiquetas</value></data>
+  <data name="Gallery_SearchHint" xml:space="preserve"><value>P. ej. round_glasses landscape</value></data>
+  <data name="Gallery_SearchSyntax" xml:space="preserve"><value>Usa _ dentro de una etiqueta, como round_glasses. Separa las etiquetas con espacios.</value></data>
+  <data name="Gallery_TagSuggestions" xml:space="preserve"><value>Sugerencias de etiquetas</value></data>
+  <data name="Booru_RatingLabel" xml:space="preserve"><value>Clasificación</value></data>
+  <data name="Booru_Rating_All" xml:space="preserve"><value>Todas</value></data>
+  <data name="Booru_Rating_Safe" xml:space="preserve"><value>Seguro</value></data>
+  <data name="Booru_Rating_Sensitive" xml:space="preserve"><value>Sensible</value></data>
+  <data name="Booru_Rating_Questionable" xml:space="preserve"><value>Cuestionable</value></data>
+  <data name="Booru_Rating_Explicit" xml:space="preserve"><value>Explícito</value></data>
+  <data name="Booru_RatingUnavailableShort" xml:space="preserve"><value>No disponible</value></data>
+  <data name="Booru_RatingUnavailable" xml:space="preserve"><value>Este booru no indica la clasificación de las publicaciones.</value></data>
+  <data name="Gallery_Results" xml:space="preserve"><value>Resultados de búsqueda</value></data>
+  <data name="Gallery_LoadingPosts" xml:space="preserve"><value>Cargando publicaciones…</value></data>
+  <data name="Gallery_LoadingImage" xml:space="preserve"><value>Cargando imagen…</value></data>
+  <data name="Gallery_ImageUnavailable" xml:space="preserve"><value>Imagen no disponible</value></data>
+  <data name="Gallery_Empty" xml:space="preserve"><value>No se encontraron publicaciones.</value></data>
+  <data name="Gallery_NoPostsOnPage" xml:space="preserve"><value>No hay resultados en la última página.</value></data>
+  <data name="Gallery_PostsLoaded" xml:space="preserve"><value>{0:N0} publicaciones cargadas</value></data>
+  <data name="Gallery_SearchFailed" xml:space="preserve"><value>No se pudieron cargar las publicaciones. Inténtalo de nuevo.</value></data>
+  <data name="Gallery_OpenPreview" xml:space="preserve"><value>Abrir vista previa</value></data>
+  <data name="Gallery_Retry" xml:space="preserve"><value>Reintentar</value></data>
+  <data name="Gallery_RetryImage" xml:space="preserve"><value>Reintentar imagen</value></data>
+  <data name="Gallery_PreviousPost" xml:space="preserve"><value>Publicación anterior</value></data>
+  <data name="Gallery_NextPost" xml:space="preserve"><value>Siguiente publicación</value></data>
+  <data name="Gallery_PreviousPostShortcut" xml:space="preserve"><value>Publicación anterior (Alt+←)</value></data>
+  <data name="Gallery_NextPostShortcut" xml:space="preserve"><value>Siguiente publicación (Alt+→)</value></data>
+  <data name="Gallery_Video" xml:space="preserve"><value>Vídeo</value></data>
+  <data name="Gallery_PlayVideo" xml:space="preserve"><value>Reproducir vídeo</value></data>
+  <data name="Gallery_OpenImage" xml:space="preserve"><value>Ver imagen</value></data>
+  <data name="Gallery_OpenPost" xml:space="preserve"><value>Abrir en el sitio</value></data>
+  <data name="Booru_Select" xml:space="preserve"><value>Elegir booru</value></data>
+  <data name="Booru_Add" xml:space="preserve"><value>Agregar booru</value></data>
+  <data name="Booru_Settings" xml:space="preserve"><value>Configurar booru</value></data>
+  <data name="Booru_SettingsShort" xml:space="preserve"><value>Configurar</value></data>
+  <data name="Booru_Connect" xml:space="preserve"><value>Configurar acceso</value></data>
+  <data name="Booru_Name" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Booru_Address" xml:space="preserve"><value>Dirección del sitio</value></data>
+  <data name="Booru_Engine" xml:space="preserve"><value>Tipo de API</value></data>
+  <data name="Booru_Dapi" xml:space="preserve"><value>Gelbooru / Safebooru (DAPI)</value></data>
+  <data name="Booru_UserId" xml:space="preserve"><value>ID de usuario</value></data>
+  <data name="Booru_Login" xml:space="preserve"><value>Nombre de usuario</value></data>
+  <data name="Booru_ApiKey" xml:space="preserve"><value>Clave de API</value></data>
+  <data name="Booru_Authentication" xml:space="preserve"><value>Credenciales de API (si se requieren)</value></data>
+  <data name="Booru_CredentialsSessionOnly" xml:space="preserve"><value>La clave de API se conserva durante esta sesión.</value></data>
+  <data name="Booru_GelbooruAccount" xml:space="preserve"><value>Ver mi clave en Gelbooru</value></data>
+  <data name="Booru_Remove" xml:space="preserve"><value>Eliminar</value></data>
+  <data name="Booru_Test" xml:space="preserve"><value>Probar conexión</value></data>
+  <data name="Booru_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Booru_Save" xml:space="preserve"><value>Guardar</value></data>
+  <data name="Booru_Testing" xml:space="preserve"><value>Probando conexión…</value></data>
+  <data name="Booru_TestOk" xml:space="preserve"><value>Conexión correcta.</value></data>
+  <data name="Booru_TestFailed" xml:space="preserve"><value>No se pudieron leer publicaciones. Revisa la dirección y el tipo de API.</value></data>
+  <data name="Booru_InvalidSite" xml:space="preserve"><value>Escribe un nombre y una dirección HTTPS válida.</value></data>
+  <data name="Booru_AddressChanged" xml:space="preserve"><value>Cambió la dirección. Ingresa las credenciales si el sitio nuevo las solicita.</value></data>
+  <data name="Booru_Duplicate" xml:space="preserve"><value>Esta dirección ya está en tu lista.</value></data>
+  <data name="Booru_BothCredentials" xml:space="preserve"><value>Completa los dos campos de credenciales o déjalos en blanco.</value></data>
+  <data name="Booru_SignInRequired" xml:space="preserve"><value>{0} requiere credenciales de API válidas.</value></data>
+  <data name="Booru_CatalogReadFailed" xml:space="preserve"><value>No se pudieron leer los boorus guardados. Se conservó el archivo original.</value></data>
+  <data name="Booru_CatalogWriteFailed" xml:space="preserve"><value>No se pudo guardar la lista de boorus.</value></data>
+  <data name="Booru_SourceRemoved" xml:space="preserve"><value>Vuelve a agregar el booru de esta publicación para buscar por sus etiquetas.</value></data>
+  <data name="Gallery_Previous" xml:space="preserve"><value>Anterior</value></data>
+  <data name="Gallery_Next" xml:space="preserve"><value>Siguiente</value></data>
+  <data name="Gallery_Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="Gallery_VideoUnavailable" xml:space="preserve"><value>No se pudo iniciar el reproductor.</value></data>
+  <data name="Gallery_BrowserUnavailable" xml:space="preserve"><value>El navegador no pudo abrir esta publicación.</value></data>
+  <data name="Player_Pause" xml:space="preserve"><value>Pausar</value></data>
+  <data name="Player_Play" xml:space="preserve"><value>Reproducir</value></data>
+  <data name="Player_Mute" xml:space="preserve"><value>Silenciar</value></data>
+  <data name="Player_Unmute" xml:space="preserve"><value>Activar audio</value></data>
+  <data name="Player_Position" xml:space="preserve"><value>Posición del vídeo</value></data>
+  <data name="Player_VideoLoading" xml:space="preserve"><value>Cargando vídeo…</value></data>
+  <data name="Player_VideoPaused" xml:space="preserve"><value>En pausa</value></data>
+  <data name="Player_VideoEnded" xml:space="preserve"><value>Reproducción finalizada</value></data>
+  <data name="Player_VideoRetry" xml:space="preserve"><value>No se pudo reproducir el vídeo. Revisa tu conexión y pulsa Reproducir para intentarlo de nuevo.</value></data>
+  <data name="Player_VideoClosing" xml:space="preserve"><value>Cerrando vídeo…</value></data>
+  <data name="Library_Explore" xml:space="preserve"><value>Explorar</value></data>
+  <data name="Library_Favorites" xml:space="preserve"><value>Favoritos</value></data>
+  <data name="Library_Download" xml:space="preserve"><value>Descargar</value></data>
+  <data name="Library_AddFavorite" xml:space="preserve"><value>Añadir a favoritos</value></data>
+  <data name="Library_RemoveFavorite" xml:space="preserve"><value>Quitar de favoritos</value></data>
+  <data name="Library_FavoriteAdded" xml:space="preserve"><value>Publicación añadida a favoritos.</value></data>
+  <data name="Library_FavoriteRemoved" xml:space="preserve"><value>Publicación quitada de favoritos.</value></data>
+  <data name="Library_FavoriteWriteFailed" xml:space="preserve"><value>No se pudieron guardar los favoritos. Inténtalo de nuevo.</value></data>
+  <data name="Library_FavoriteReadFailed" xml:space="preserve"><value>No se pudieron leer los favoritos. Selecciona Favoritos para reintentar.</value></data>
+  <data name="Library_Loading" xml:space="preserve"><value>Cargando favoritos…</value></data>
+  <data name="Library_Empty" xml:space="preserve"><value>Tus favoritos aparecen aquí. Abre una publicación y pulsa Ctrl+D para añadirla.</value></data>
+  <data name="Library_Count" xml:space="preserve"><value>{0:N0} favoritos</value></data>
+  <data name="Library_SelectPost" xml:space="preserve"><value>Selecciona una publicación primero.</value></data>
+  <data name="Library_SaveTitle" xml:space="preserve"><value>Guardar archivo original</value></data>
+  <data name="Library_Downloading" xml:space="preserve"><value>Descargando original…</value></data>
+  <data name="Library_DownloadSaved" xml:space="preserve"><value>Se guardó {0}</value></data>
+  <data name="Library_DownloadCanceled" xml:space="preserve"><value>Descarga cancelada.</value></data>
+  <data name="Library_DownloadFailed" xml:space="preserve"><value>Falló la descarga. Revisa la conexión y el destino e inténtalo de nuevo.</value></data>
+  <data name="Library_DownloadUnavailable" xml:space="preserve"><value>Este destino no está disponible. Elige una carpeta local.</value></data>
+  <data name="Library_FolderUnavailable" xml:space="preserve"><value>No se pudo abrir la carpeta de descarga.</value></data>
+  <data name="Library_CancelDownload" xml:space="preserve"><value>Cancelar descarga</value></data>
+  <data name="Library_ShowFolder" xml:space="preserve"><value>Abrir carpeta</value></data>
+  <data name="Library_DownloadShortcut" xml:space="preserve"><value>Ctrl+S Descargar</value></data>
+  <data name="Library_FavoriteShortcut" xml:space="preserve"><value>Ctrl+D Favorito</value></data>
+  <data name="Library_SaveAs" xml:space="preserve"><value>Guardar como…</value></data>
+  <data name="Library_SaveAsShortcut" xml:space="preserve"><value>Guardar como… (Ctrl+Shift+S)</value></data>
+  <data name="Library_One" xml:space="preserve"><value>1 favorito</value></data>
+  <data name="Booru_RatingHint" xml:space="preserve"><value>Mostrar publicaciones con estas clasificaciones</value></data>
+  <data name="Booru_RatingSelectAll" xml:space="preserve"><value>Marcar todas</value></data>
+  <data name="Booru_RatingClear" xml:space="preserve"><value>Limpiar</value></data>
+  <data name="Booru_RatingNone" xml:space="preserve"><value>Ninguna</value></data>
+  <data name="Booru_RatingCount" xml:space="preserve"><value>{0} de {1}</value></data>
+  <data name="Gallery_RatingsEmpty" xml:space="preserve"><value>Marca al menos una clasificación para ver las publicaciones.</value></data>
+  <data name="Gallery_TagLoading" xml:space="preserve"><value>Buscando sugerencias de etiquetas</value></data>
+  <data name="Booru_CombinedCredentials" xml:space="preserve"><value>Pega las credenciales de API del sitio</value></data>
+  <data name="Booru_InvalidCombinedCredentials" xml:space="preserve"><value>Pega ambas credenciales de API en el formato &amp;api_key=…&amp;user_id=….</value></data>
+  <data name="Library_ImportFavorites" xml:space="preserve"><value>Importar favoritos</value></data>
+  <data name="Library_ExportFavorites" xml:space="preserve"><value>Exportar favoritos</value></data>
+  <data name="Library_ImportedFavorites" xml:space="preserve"><value>Se importaron {0} favoritos nuevos. Se conservaron los existentes.</value></data>
+  <data name="Library_ExportedFavorites" xml:space="preserve"><value>Se exportaron {0} favoritos.</value></data>
+  <data name="Library_ImportFavoritesInvalid" xml:space="preserve"><value>Este archivo contiene favoritos inválidos. Se conservaron tus favoritos.</value></data>
+  <data name="Library_ImportFavoritesFailed" xml:space="preserve"><value>No se pudieron importar. Se conservaron tus favoritos.</value></data>
+  <data name="Library_ExportFavoritesFailed" xml:space="preserve"><value>No se pudieron exportar los favoritos.</value></data>
+  <data name="Library_ExportFavoritesInternalPath" xml:space="preserve"><value>Elige otro destino para exportar. Este archivo forma parte del almacenamiento de favoritos de la app.</value></data>
+  <data name="Gallery_ContinueSearch" xml:space="preserve"><value>Continuar búsqueda</value></data>
 </root>

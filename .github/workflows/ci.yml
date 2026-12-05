@@ -34,6 +34,41 @@ env:
   CONFIGURATION: Release
 
 jobs:
+  windows:
+    name: Windows portable
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Publish Windows x64
+        run: dotnet publish KinoshitaProductions.BooruNav.Desktop/KinoshitaProductions.BooruNav.Desktop.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None -o artifacts/win-x64
+      - name: Name portable executable
+        shell: pwsh
+        run: Rename-Item -LiteralPath artifacts/win-x64/KinoshitaProductions.BooruNav.Desktop.exe -NewName 'Booruちゃん.exe'
+      - name: Include project license
+        shell: pwsh
+        run: |
+          Copy-Item -LiteralPath LICENSE -Destination artifacts/win-x64/LICENSE
+          $licenses = New-Item -ItemType Directory -Force artifacts/win-x64/Licenses
+          $dependencies = Get-Content artifacts/win-x64/KinoshitaProductions.BooruNav.Desktop.deps.json -Raw | ConvertFrom-Json
+          foreach ($dependency in $dependencies.libraries.PSObject.Properties.Name) {
+            $package, $version = $dependency -split '/', 2
+            $package = $package -replace '^runtimepack\.', ''
+            $packagePath = Join-Path $env:USERPROFILE ".nuget/packages/$($package.ToLowerInvariant())/$version"
+            if (Test-Path -LiteralPath $packagePath) {
+              Get-ChildItem -LiteralPath $packagePath -File | Where-Object Name -Match '^(LICENSE|NOTICE|COPYING|THIRD-PARTY-NOTICES|THIRDPARTYNOTICES)' |
+                ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $licenses.FullName "$package-$($_.Name)") }
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BooruChan-Windows-x64
+          path: artifacts/win-x64/**
+          if-no-files-found: error
+          retention-days: 14
+
   # ---------------------------------------------------------------------------
   # Fast suites: pure logic + Avalonia headless (no native deps, no workloads).
   # Run as a matrix so each project is restored/built/tested in isolation and in

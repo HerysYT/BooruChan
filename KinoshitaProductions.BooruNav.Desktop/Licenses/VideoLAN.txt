@@ -1,0 +1,17 @@
+The Windows video player uses the following unmodified VideoLAN libraries.
+
+LibVLCSharp 3.10.2
+Copyright VideoLAN and contributors
+License LGPL-2.1-or-later
+Source https://code.videolan.org/videolan/LibVLCSharp
+Package https://www.nuget.org/packages/LibVLCSharp/3.10.2
+
+VideoLAN.LibVLC.Windows 3.0.24
+Copyright VideoLAN and contributors
+License LGPL-2.1-or-later, as declared by the official binary package
+Source and build instructions https://code.videolan.org/videolan/libvlc-nuget
+VLC source https://code.videolan.org/videolan/vlc
+Package https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24
+
+The libraries are dynamically linked and remain separate files in this distribution.
+The LGPL 2.1 license text is included in LGPL-2.1.txt.

@@ -1,9 +1,11 @@
-using System;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.Messaging;
-using KinoshitaProductions.BooruNav.Presentation;
+using KinoshitaProductions.BooruNav.Boorus;
+using KinoshitaProductions.BooruNav.Localization;
+using KinoshitaProductions.BooruNav.Nozomi;
 using KinoshitaProductions.BooruNav.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
 
@@ -11,61 +13,51 @@ namespace KinoshitaProductions.BooruNav.UnitTests;
 
 public class ShellViewModelTests
 {
-    private static (ShellViewModel shell, IMessenger messenger, AppState state) Build(bool firstRun)
-    {
-        var state = new AppState { IsFirstRun = firstRun };
-        var messenger = new WeakReferenceMessenger();
-
-        var services = new ServiceCollection();
-        services.AddSingleton<IMessenger>(messenger);
-        services.AddSingleton<IAppState>(state);
-        services.AddTransient<SplashViewModel>();
-        services.AddTransient<WelcomeViewModel>();
-        services.AddTransient<MainViewModel>();
-        services.AddSingleton<ShellViewModel>();
-
-        var shell = services.BuildServiceProvider().GetRequiredService<ShellViewModel>();
-        shell.MinimumSplashDuration = TimeSpan.Zero; // keep the test instant
-        return (shell, messenger, state);
-    }
-
     [Fact]
-    public void Starts_on_the_splash_page()
+    public async Task First_open_shows_the_gallery_and_loads_safebooru_without_a_welcome_page()
     {
-        var (shell, _, _) = Build(firstRun: true);
+        using var nozomi = new NozomiClient();
+        using var http = new HttpClient(new Fixture());
+        var main = new MainViewModel(nozomi, LocalizationService.Instance, remote: new RemoteBooruClient(http));
+        var shell = new ShellViewModel(main);
 
-        shell.Current.ShouldBeOfType<SplashViewModel>();
-    }
-
-    [Fact]
-    public async Task First_run_routes_to_welcome()
-    {
-        var (shell, _, _) = Build(firstRun: true);
+        shell.Current.ShouldBeSameAs(main);
+        main.ActiveSite.ShouldBe(BooruSite.Safebooru);
+        main.Sites.ShouldBe([BooruSite.Safebooru, BooruSite.Gelbooru, BooruSite.Nozomi]);
 
         await shell.InitializeAsync();
 
-        shell.Current.ShouldBeOfType<WelcomeViewModel>();
+        main.Rows[0].Tiles[0].Post.SiteId.ShouldBe(BooruSite.Safebooru.Id);
+        main.Rows[0].Tiles[0].Post.Id.ShouldBe(17u);
     }
 
     [Fact]
-    public async Task Returning_user_routes_straight_to_main()
+    public async Task Switching_to_gelbooru_clears_old_results_and_exposes_connection_action_on_401()
     {
-        var (shell, _, _) = Build(firstRun: false);
+        using var nozomi = new NozomiClient();
+        using var http = new HttpClient(new Fixture());
+        var main = new MainViewModel(nozomi, LocalizationService.Instance, remote: new RemoteBooruClient(http));
+        await main.InitializeBoorusAsync();
+        main.ShowPreview(main.Rows[0].Tiles[0].Post);
 
-        await shell.InitializeAsync();
+        await main.ActivateBooruAsync(BooruSite.Gelbooru);
 
-        shell.Current.ShouldBeOfType<MainViewModel>();
+        main.ActiveSite.ShouldBe(BooruSite.Gelbooru);
+        main.Rows.ShouldBeEmpty();
+        main.SelectedPost.ShouldBeNull();
+        main.RequiresCredentials.ShouldBeTrue();
     }
 
-    [Fact]
-    public async Task Completing_welcome_navigates_to_main_and_clears_first_run()
+    private sealed class Fixture : HttpMessageHandler
     {
-        var (shell, messenger, state) = Build(firstRun: true);
-        await shell.InitializeAsync();
-
-        messenger.Send(new WelcomeCompleted());
-
-        shell.Current.ShouldBeOfType<MainViewModel>();
-        state.IsFirstRun.ShouldBeFalse();
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(request.RequestUri!.Host == "safebooru.org"
+                ? new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""
+                        [{"id":17,"file_url":"https://cdn.fixture.invalid/image.png","preview_url":"https://cdn.fixture.invalid/thumb.png","tags":"landscape","width":640,"height":360}]
+                        """)
+                }
+                : new HttpResponseMessage(HttpStatusCode.Unauthorized));
     }
 }

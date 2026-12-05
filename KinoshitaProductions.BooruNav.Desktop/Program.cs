@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using Avalonia;
+using KinoshitaProductions.BooruNav.Media;
 
 namespace KinoshitaProductions.BooruNav.Desktop;
 
@@ -9,8 +10,13 @@ sealed class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args) => BuildAvaloniaApp()
-        .StartWithClassicDesktopLifetime(args);
+    public static void Main(string[] args)
+    {
+        if (OperatingSystem.IsWindows())
+            VideoPlayback.OpenHandler = (owner, uri, title) => new VideoPlayerWindow(uri, title).ShowDialog(owner);
+
+        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()

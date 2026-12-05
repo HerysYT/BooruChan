@@ -1,2 +1,53 @@
-# KinoshitaProductions.BooruNav.NET
-Exciting rewrite of Booru Nav for open sourcing
+# Booruちゃん
+
+<img src="KinoshitaProductions.BooruNav/Assets/BooruChan.png" width="96" alt="Ícone do Booruちゃん">
+
+Cliente de galerias booru para Windows e Android, com busca por tags, favoritos locais, importação/exportação e suporte a DAPI, Danbooru e Nozomi.
+
+Fork de [KinoshitaProductions.BooruNav.NET](https://github.com/KinoshitaProductions/KinoshitaProductions.BooruNav.NET), baseado no commit `d1f281f` da branch `0-initial-work`.
+
+## Instalação e uso
+
+- **Windows x64**. Extraia o pacote inteiro e abra `Booruちゃん.exe`. O runtime e o player VLC acompanham o pacote.
+- **Android 12 ou mais recente**. Instale o APK. O pacote de teste usa assinatura de desenvolvimento. Vídeos e imagens em tamanho original abrem no navegador do aparelho.
+
+A galeria abre no Safebooru na primeira execução. Use o seletor para trocar de booru. Role até perto do fim da galeria para carregar mais posts automaticamente. Para buscar tags compostas, use sublinhado dentro da tag, como `round_glasses`. Separe tags diferentes com espaços.
+
+Use **Classificação** para marcar as categorias visíveis e **Configurar** para editar o perfil do site. No Gelbooru, informe o ID e a chave da API da sua própria conta. Em **Favoritos**, use **Exportar** e **Importar** para transferir a coleção em JSON.
+
+No Windows, **Ctrl+S** baixa a mídia, **Ctrl+Shift+S** abre Salvar como e **Ctrl+D** alterna o favorito. **Alt+←/→** navega pela prévia. O perfil é guardado em `%LOCALAPPDATA%\BooruNav`.
+
+## Compilar e verificar
+
+Instale o SDK .NET 10. Execute os comandos a partir da raiz do repositório. Os projetos de teste e o Desktop podem ser compilados individualmente.
+
+```powershell
+dotnet build KinoshitaProductions.BooruNav.UnitTests -c Release
+dotnet KinoshitaProductions.BooruNav.UnitTests/bin/Release/net10.0/KinoshitaProductions.BooruNav.UnitTests.dll -noColor
+dotnet build KinoshitaProductions.BooruNav.UiTests -c Release
+dotnet KinoshitaProductions.BooruNav.UiTests/bin/Release/net10.0/KinoshitaProductions.BooruNav.UiTests.dll -noColor
+dotnet publish KinoshitaProductions.BooruNav.Desktop -c Release -r win-x64 --self-contained true -o artifacts/win-x64
+```
+
+O workflow **CI** executa testes e gera um artefato Windows x64. **Android development APK** pode ser acionado manualmente em Actions e gera um APK instalável com assinatura de teste.
+
+## Android e iOS
+
+O projeto Android usa `net10.0-android` e o identificador `io.github.herysyt.booruchan`. Instale o workload Android do .NET 10, um JDK compatível e o Android SDK exigido por esse workload.
+
+```powershell
+dotnet workload install android
+dotnet build KinoshitaProductions.BooruNav.Android -c Release -t:SignAndroidPackage -p:AndroidPackageFormats=apk -p:AndroidKeyStore=false -p:RunAOTCompilation=false -p:AndroidEmbedAssembliesIntoApk=true
+```
+
+O APK de desenvolvimento usa uma assinatura de teste. Para distribuir atualizações públicas, use uma chave de assinatura própria e estável com o comando de publicação. Configure os parâmetros de assinatura fora do repositório. A documentação oficial descreve os requisitos e as propriedades de assinatura. [Compilação Android](https://learn.microsoft.com/dotnet/android/building-apps/build-process)
+
+O projeto iOS precisa de um Mac, Xcode, workload iOS e configuração de assinatura Apple para gerar um app instalável.
+
+## Licença e distribuição
+
+O código é distribuído sob a GNU Affero General Public License versão 3, conforme [LICENSE](LICENSE). Preserve os avisos de autoria, a licença e disponibilize o código correspondente ao distribuir alterações. Os avisos das bibliotecas de vídeo ficam em [Licenses](KinoshitaProductions.BooruNav.Desktop/Licenses).
+
+Os ícones do seletor vêm dos próprios sites. [Safebooru](https://safebooru.org/favicon.ico) · [Gelbooru](https://gelbooru.com/favicon.ico) · [Nozomi.la](https://j.gold-usergeneratedcontent.net/favicon-32x32.png)
+
+Para preparar uma Release, execute o CI e a compilação Android na mesma revisão do código. Anexe o ZIP Windows e o APK aos arquivos da Release. Identifique o APK como versão de teste enquanto usar a assinatura de desenvolvimento. Guarde a chave de publicação, credenciais de boorus e favoritos fora do repositório.

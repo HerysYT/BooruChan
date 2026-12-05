@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using KinoshitaProductions.BooruNav.ViewModels;
@@ -14,8 +15,11 @@ namespace KinoshitaProductions.BooruNav.ScreenshotTests;
 /// </summary>
 public class PublishingScreenshots(ITestOutputHelper output)
 {
-    private static MainWindow NewMainWindow() =>
-        new() { DataContext = new MainViewModel(), Width = 1280, Height = 800 };
+    private static MainWindow NewMainWindow()
+    {
+        var shell = new ShellViewModel(BooruNav.App.Services.GetRequiredService<MainViewModel>());
+        return new MainWindow { DataContext = shell, Width = 1280, Height = 800 };
+    }
 
     [AvaloniaFact]
     public void Main_window_desktop_light_and_dark()

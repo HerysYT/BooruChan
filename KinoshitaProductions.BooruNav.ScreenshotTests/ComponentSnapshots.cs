@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Avalonia;
 using Avalonia.Headless.XUnit;
 using KinoshitaProductions.BooruNav.Controls;
@@ -31,7 +32,7 @@ public class ComponentSnapshots(ITestOutputHelper output)
     {
         foreach (var (label, theme) in Screenshot.Themes)
         {
-            var view = new MainView { DataContext = new MainViewModel() };
+            var view = new MainView { DataContext = BooruNav.App.Services.GetRequiredService<MainViewModel>() };
             var shot = Screenshot.OfControl(view, new Size(800, 450), $"components/MainView.{label}", theme);
 
             shot.Frame.PixelSize.Width.ShouldBeGreaterThan(0);

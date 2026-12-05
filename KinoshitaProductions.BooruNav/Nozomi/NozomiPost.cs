@@ -1,0 +1,24 @@
+using System;
+using System.Collections.Generic;
+using KinoshitaProductions.BooruNav.Boorus;
+
+namespace KinoshitaProductions.BooruNav.Nozomi;
+
+public sealed record NozomiMedia(Uri ThumbnailUrl, Uri PreviewUrl, Uri MediaUrl,
+    bool IsVideo, int Width, int Height, string Extension);
+
+public sealed record NozomiPost(uint Id, IReadOnlyList<NozomiMedia> MediaItems, IReadOnlyList<string> Tags)
+{
+    public string SiteId { get; init; } = "https://nozomi.la/";
+    public Uri? SourcePage { get; init; }
+    public ContentRating Rating { get; init; } = ContentRating.Unknown;
+    public Uri ThumbnailUrl => MediaItems[0].ThumbnailUrl;
+    public Uri PreviewUrl => MediaItems[0].PreviewUrl;
+    public Uri MediaUrl => MediaItems[0].MediaUrl;
+    public Uri PostUrl => SourcePage ?? new($"https://nozomi.la/post/{Id}.html");
+    public bool IsVideo => MediaItems[0].IsVideo;
+    public int Width => MediaItems[0].Width;
+    public int Height => MediaItems[0].Height;
+}
+
+public sealed record NozomiPage(IReadOnlyList<NozomiPost> Posts, int NextOffset, bool HasMore, int? TotalCount);

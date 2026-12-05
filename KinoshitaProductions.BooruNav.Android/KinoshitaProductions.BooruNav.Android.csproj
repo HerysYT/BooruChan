@@ -4,16 +4,19 @@
     <TargetFramework>net10.0-android</TargetFramework>
     <SupportedOSPlatformVersion>31</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
-    <ApplicationId>com.CompanyName.KinoshitaProductions.BooruNav</ApplicationId>
+    <ApplicationId>io.github.herysyt.booruchan</ApplicationId>
+    <ApplicationTitle>Booruちゃん</ApplicationTitle>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
 
   <ItemGroup>
-    <AndroidResource Include="Icon.png">
-      <Link>Resources\drawable\Icon.png</Link>
+    <AndroidResource Include="../KinoshitaProductions.BooruNav/Assets/BooruChan.png">
+      <Link>Resources\drawable\booruchan.png</Link>
     </AndroidResource>
   </ItemGroup>
 

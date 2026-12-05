@@ -26,6 +26,7 @@ public sealed class LocalizationService : ObservableObject, ILocalizationService
     {
         CultureInfo.GetCultureInfo("en-US"),
         CultureInfo.GetCultureInfo("es-MX"),
+        CultureInfo.GetCultureInfo("pt-BR"),
     };
 
     public CultureInfo CurrentLanguage { get; private set; }

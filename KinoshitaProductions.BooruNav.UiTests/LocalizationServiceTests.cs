@@ -39,11 +39,11 @@ public class LocalizationServiceTests
     }
 
     [AvaloniaFact]
-    public void Advertises_both_seeded_languages()
+    public void Advertises_supported_languages()
     {
         var loc = new LocalizationService();
 
         loc.AvailableLanguages.Select(c => c.Name)
-            .ShouldBe(new[] { "en-US", "es-MX" });
+            .ShouldBe(new[] { "en-US", "es-MX", "pt-BR" });
     }
 }

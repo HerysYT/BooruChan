@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using KinoshitaProductions.BooruNav.Boorus;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace KinoshitaProductions.BooruNav.Views;
+
+public partial class MainView
+{
+    private CancellationTokenSource? _tagRequest;
+    private (BooruSite Site, ActiveTag Tag)? _pendingTag;
+    private string? _suppressedSuggestionText;
+
+    private void OnSearchTextChanged(object? sender, TextChangedEventArgs e) => UpdateTagSuggestions();
+
+    private void OnSearchLostFocus(object? sender, RoutedEventArgs e) => DismissTagSuggestions();
+
+    private async void UpdateTagSuggestions()
+    {
+        if (TagPopup is null || SearchBox is null)
+            return;
+
+        var text = SearchBox.Text ?? "";
+        if (text == _suppressedSuggestionText)
+            return;
+        _suppressedSuggestionText = null;
+
+        if (!SearchBox.IsFocused || Gallery is not { IsFavoritesView: false, IsInitializingBoorus: false } model ||
+            ReadActiveTag() is not { } tag || App.Services?.GetService<BooruTagClient>() is not { } client)
+        {
+            CloseTagSuggestions();
+            return;
+        }
+
+        var site = model.ActiveSite;
+        if (_pendingTag == (site, tag))
+            return;
+        CancelTagRequest();
+        var hasCachedResults = client.TryGetCached(site, tag.Prefix, out var cached);
+        PresentTagSuggestions(cached);
+        if (hasCachedResults)
+            return;
+
+        using var request = new CancellationTokenSource();
+        _tagRequest = request;
+        _pendingTag = (site, tag);
+        try
+        {
+            await Task.Delay(90, request.Token);
+            var search = client.SuggestAsync(site, tag.Prefix, request.Token);
+            if (await Task.WhenAny(search, Task.Delay(160, request.Token)) != search && _tagRequest == request)
+                TagLoading.IsVisible = true;
+            var suggestions = await search;
+            if (_tagRequest != request || !SearchBox.IsFocused || Gallery != model || model.ActiveSite != site ||
+                model.IsFavoritesView || ReadActiveTag() != tag)
+                return;
+
+            PresentTagSuggestions(suggestions);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception error)
+        {
+            Trace.TraceWarning("Unable to load tag suggestions: {0}", error.GetType().Name);
+        }
+        finally
+        {
+            if (_tagRequest == request)
+            {
+                _tagRequest = null;
+                _pendingTag = null;
+                TagLoading.IsVisible = false;
+            }
+        }
+    }
+
+    private void PresentTagSuggestions(IReadOnlyList<TagSuggestion> suggestions)
+    {
+        if (suggestions.Count == 0)
+        {
+            TagPopup.IsOpen = false;
+            return;
+        }
+
+        if (!TagSuggestions.Items.Cast<TagSuggestion>().SequenceEqual(suggestions))
+        {
+            var selected = TagSuggestions.SelectedItem as TagSuggestion;
+            TagSuggestions.ItemsSource = suggestions;
+            TagSuggestions.SelectedItem = selected is null ? null : suggestions.FirstOrDefault(item => item.Name == selected.Name);
+        }
+        TagPopup.IsOpen = true;
+    }
+
+    private void OnTagSuggestionClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: TagSuggestion suggestion })
+            CompleteTag(suggestion);
+    }
+
+    private bool HandleTagSuggestionKey(KeyEventArgs e)
+    {
+        if (!SearchBox.IsFocused || e.KeyModifiers != KeyModifiers.None)
+            return false;
+
+        if (e.Key == Key.Escape && (TagPopup.IsOpen || _tagRequest is not null))
+        {
+            DismissTagSuggestions();
+            return true;
+        }
+        if (!TagPopup.IsOpen)
+            return false;
+
+        switch (e.Key)
+        {
+            case Key.Down:
+            case Key.Up:
+                var count = TagSuggestions.ItemCount;
+                var index = TagSuggestions.SelectedIndex;
+                index = index < 0 ? (e.Key == Key.Down ? 0 : count - 1)
+                    : Math.Clamp(index + (e.Key == Key.Down ? 1 : -1), 0, count - 1);
+                TagSuggestions.SelectedIndex = index;
+                TagSuggestions.ScrollIntoView(index);
+                return true;
+            case Key.Tab when TagSuggestions.Items[0] is TagSuggestion first:
+                CompleteTag(TagSuggestions.SelectedItem as TagSuggestion ?? first);
+                return true;
+            case Key.Enter when TagSuggestions.SelectedItem is TagSuggestion selected:
+                CompleteTag(selected);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void CompleteTag(TagSuggestion suggestion)
+    {
+        if (ReadActiveTag() is not { } tag || SearchBox.Text is not { } text ||
+            !suggestion.Name.StartsWith(tag.Prefix, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var tail = text[tag.End..];
+        var completed = text[..tag.Start] + suggestion.Name + (tail.Length == 0 ? " " : tail);
+        _suppressedSuggestionText = completed;
+        CloseTagSuggestions();
+        SearchBox.SetCurrentValue(TextBox.TextProperty, completed);
+        SearchBox.Focus();
+        SearchBox.CaretIndex = tag.Start + suggestion.Name.Length + 1;
+    }
+
+    private ActiveTag? ReadActiveTag()
+    {
+        var text = SearchBox.Text ?? "";
+        var caret = Math.Clamp(SearchBox.CaretIndex, 0, text.Length);
+        var start = caret;
+        var end = caret;
+        while (start > 0 && !char.IsWhiteSpace(text[start - 1]))
+            start--;
+        while (end < text.Length && !char.IsWhiteSpace(text[end]))
+            end++;
+        if (start < caret && text[start] == '-')
+            start++;
+        if (start == caret)
+            return null;
+
+        var prefix = text[start..caret];
+        return prefix.IndexOfAny(['*', '?', '"', ':']) < 0 ? new ActiveTag(start, end, prefix) : null;
+    }
+
+    private void DismissTagSuggestions()
+    {
+        _suppressedSuggestionText = SearchBox.Text ?? "";
+        CloseTagSuggestions();
+    }
+
+    private void CloseTagSuggestions()
+    {
+        CancelTagRequest();
+        TagPopup.IsOpen = false;
+    }
+
+    private void CancelTagRequest()
+    {
+        _tagRequest?.Cancel();
+        _tagRequest = null;
+        _pendingTag = null;
+        TagLoading.IsVisible = false;
+    }
+
+    private readonly record struct ActiveTag(int Start, int End, string Prefix);
+}

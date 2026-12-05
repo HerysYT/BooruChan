@@ -8,12 +8,13 @@
         xmlns:app="using:KinoshitaProductions.BooruNav"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="KinoshitaProductions.BooruNav.Views.MainWindow"
-        Icon="/Assets/avalonia-logo.ico"
-        Title="KinoshitaProductions.BooruNav">
+        Icon="/Assets/BooruChan.png"
+        Title="{x:Static views:MainView.AppName}"
+        Width="1200" Height="800" MinWidth="800" MinHeight="530">
     <Panel>
         <!-- Mode="Desktop" fills the window; "Mobile" letterboxes into a phone viewport.
              These attributes only seed the initial state — IViewportService is the source of truth. -->
-        <controls:ViewportHost Mode="Mobile" Aspect="20:9">
+        <controls:ViewportHost Mode="Desktop">
             <views:ShellView />
         </controls:ViewportHost>
 

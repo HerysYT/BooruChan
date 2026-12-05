@@ -1,0 +1,316 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace KinoshitaProductions.BooruNav.Nozomi;
+
+public sealed class NozomiClient : IDisposable
+{
+    public const string Referer = "https://nozomi.la/";
+    public const string UserAgent = "BooruNav/1.0";
+    private const string DataHost = "https://j.gold-usergeneratedcontent.net/";
+    private const int MaximumIndexBytes = 32 * 1024 * 1024;
+    private const int MaximumMetadataBytes = 2 * 1024 * 1024;
+    private readonly HttpClient _http;
+    private readonly bool _ownsHttp;
+    private readonly SemaphoreSlim _searchGate = new(1, 1);
+    private string? _filterQuery;
+    private readonly List<(uint[] Ids, bool Exclude)> _filters = [];
+
+    public NozomiClient(HttpClient? httpClient = null)
+    {
+        _ownsHttp = httpClient is null;
+        _http = httpClient ?? new HttpClient(new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.None,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            MaxConnectionsPerServer = 8
+        }) { Timeout = TimeSpan.FromSeconds(45) };
+    }
+
+    public async Task<NozomiPage> SearchAsync(string query, int offset = 0, int pageSize = 48,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        if (pageSize is < 1 or > 128)
+            throw new ArgumentOutOfRangeException(nameof(pageSize));
+        var terms = ParseTerms(query);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(90));
+        cancellationToken = deadline.Token;
+        await _searchGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            string primary = terms.FirstOrDefault(term => !term.StartsWith('-')) ?? "";
+            var filterTerms = terms.Where(term => term != primary).ToArray();
+            var filterQuery = string.Join(" ", terms);
+            if (offset == 0 || _filterQuery != filterQuery)
+            {
+                _filterQuery = null;
+                _filters.Clear();
+                foreach (string term in filterTerms)
+                {
+                    bool exclude = term.StartsWith('-');
+                    uint[] ids = await ReadFilterIndexAsync(exclude ? term[1..] : term, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (_filters.Sum(filter => (long)filter.Ids.Length) + ids.Length > MaximumIndexBytes / 2)
+                        throw new InvalidDataException("As tags desta busca têm índices muito grandes. Refine a busca.");
+                    Array.Sort(ids);
+                    _filters.Add((ids, exclude));
+                }
+                _filterQuery = filterQuery;
+            }
+
+            var posts = new List<NozomiPost>(pageSize);
+            int cursor = offset;
+            int? totalCount = null;
+            bool hasMore = true;
+            // Bound work for very sparse intersections. The returned cursor lets the UI continue safely.
+            for (int batch = 0; batch < 64 && posts.Count < pageSize && hasMore; batch++)
+            {
+                int requested = pageSize - posts.Count;
+                var index = await ReadIndexRangeAsync(primary, cursor, requested, cancellationToken)
+                    .ConfigureAwait(false);
+                totalCount = index.TotalCount;
+                cursor += index.Ids.Length;
+                hasMore = index.HasMore;
+                uint[] matchingIds = index.Ids.Where(id => _filters.All(filter =>
+                    (Array.BinarySearch(filter.Ids, id) >= 0) != filter.Exclude)).Distinct().ToArray();
+                var loaded = new NozomiPost?[matchingIds.Length];
+                await Parallel.ForEachAsync(Enumerable.Range(0, matchingIds.Length),
+                    new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = cancellationToken },
+                    async (i, token) => loaded[i] = await ReadPostAsync(matchingIds[i], token).ConfigureAwait(false))
+                    .ConfigureAwait(false);
+                posts.AddRange(loaded.OfType<NozomiPost>());
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            return new NozomiPage(posts, cursor, hasMore, filterTerms.Length == 0 ? totalCount : null);
+        }
+        finally
+        {
+            _searchGate.Release();
+        }
+    }
+
+    private static string[] ParseTerms(string query)
+    {
+        var terms = (query ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(term => term.Replace("/", "", StringComparison.Ordinal)).Distinct().ToArray();
+        if (terms.Length > 8 || terms.Any(term => term.Length is 0 or > 200 || term == "-"))
+            throw new ArgumentException("Use até oito tags válidas, separadas por espaços.", nameof(query));
+        return terms;
+    }
+
+    private static string IndexUrl(string term) => DataHost + (term.Length == 0
+        ? "index.nozomi" : "nozomi/" + Uri.EscapeDataString(term) + ".nozomi");
+
+    private async Task<uint[]> ReadFilterIndexAsync(string term, CancellationToken token)
+    {
+        using var request = CreateRequest(IndexUrl(term));
+        using var response = await SendAsync(request, token).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return [];
+        response.EnsureSuccessStatusCode();
+        byte[] bytes = await ReadBoundedAsync(response.Content, MaximumIndexBytes, token).ConfigureAwait(false);
+        return DecodeIds(bytes);
+    }
+
+    private async Task<(uint[] Ids, int? TotalCount, bool HasMore)> ReadIndexRangeAsync(
+        string term, int offset, int count, CancellationToken token)
+    {
+        long start = (long)offset * 4;
+        using var request = CreateRequest(IndexUrl(term));
+        request.Headers.Range = new RangeHeaderValue(start, start + count * 4 - 1);
+        // The CDN compresses full responses when gzip is offered, defeating byte-range pagination.
+        request.Headers.AcceptEncoding.ParseAdd("identity");
+        using var response = await SendAsync(request, token).ConfigureAwait(false);
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.RequestedRangeNotSatisfiable)
+            return ([], null, false);
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode == HttpStatusCode.PartialContent)
+        {
+            var range = response.Content.Headers.ContentRange;
+            if (range?.From != start || range.To is null || range.To < start ||
+                range.To - start + 1 > count * 4 || range.Length is not long totalBytes || totalBytes % 4 != 0 ||
+                totalBytes / 4 > int.MaxValue || range.To >= totalBytes)
+                throw new InvalidDataException("O Nozomi retornou uma faixa de índice inválida.");
+            byte[] bytes = await ReadBoundedAsync(response.Content, count * 4, token).ConfigureAwait(false);
+            if (bytes.Length != range.To - start + 1)
+                throw new InvalidDataException("O índice do Nozomi foi recebido incompleto.");
+            uint[] ids = DecodeIds(bytes);
+            return (ids, (int)(totalBytes / 4), start + bytes.Length < totalBytes);
+        }
+
+        // Some caches ignore Range. Skip in the stream to avoid downloading the entire global index.
+        long? length = response.Content.Headers.ContentLength;
+        if (length is not null && (length % 4 != 0 || length / 4 > int.MaxValue))
+            throw new InvalidDataException("O tamanho do índice do Nozomi é inválido.");
+        await using Stream stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        byte[] skipBuffer = new byte[65536];
+        long skipped = 0;
+        while (skipped < start)
+        {
+            int read = await stream.ReadAsync(skipBuffer.AsMemory(0, (int)Math.Min(skipBuffer.Length, start - skipped)), token)
+                .ConfigureAwait(false);
+            if (read == 0)
+            {
+                if (skipped % 4 != 0 || length is not null && skipped != length)
+                    throw new InvalidDataException("O índice do Nozomi foi recebido incompleto.");
+                return ([], (int)(skipped / 4), false);
+            }
+            skipped += read;
+        }
+        byte[] window = new byte[(count + 1) * 4];
+        int received = 0;
+        while (received < window.Length)
+        {
+            int read = await stream.ReadAsync(window.AsMemory(received), token).ConfigureAwait(false);
+            if (read == 0)
+                break;
+            received += read;
+        }
+        if (received % 4 != 0 || received < window.Length && length is not null && skipped + received != length)
+            throw new InvalidDataException("O índice do Nozomi foi recebido incompleto.");
+        uint[] page = DecodeIds(window.AsSpan(0, Math.Min(count * 4, received)).ToArray());
+        int? total = length is not null ? (int)(length / 4) : received < window.Length ? offset + received / 4 : null;
+        return (page, total, received > count * 4);
+    }
+
+    private async Task<NozomiPost?> ReadPostAsync(uint id, CancellationToken token)
+    {
+        string key = id.ToString(CultureInfo.InvariantCulture);
+        using var request = CreateRequest(DataHost + "post/" + ShardedPath(key) + ".json");
+        using var response = await SendAsync(request, token).ConfigureAwait(false);
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+            return null;
+        response.EnsureSuccessStatusCode();
+        byte[] bytes = await ReadBoundedAsync(response.Content, MaximumMetadataBytes, token).ConfigureAwait(false);
+        using var json = JsonDocument.Parse(bytes);
+        var root = json.RootElement;
+        if (!root.TryGetProperty("imageurls", out var imageUrls) || imageUrls.ValueKind != JsonValueKind.Array)
+            return null;
+        var media = new List<NozomiMedia>();
+        foreach (var item in imageUrls.EnumerateArray())
+        {
+            string? dataId = StringProperty(item, "dataid");
+            string? type = StringProperty(item, "type")?.ToLowerInvariant();
+            if (string.IsNullOrEmpty(dataId) || dataId.Length > 128 || !dataId.All(char.IsAsciiHexDigit) ||
+                type is not ("jpg" or "jpeg" or "png" or "webp" or "avif" or "gif" or "webm" or "mp4"))
+                continue;
+            bool video = type is "webm" or "mp4" ||
+                (item.TryGetProperty("is_video", out var isVideo) && isVideo.ValueKind == JsonValueKind.True);
+            string path = ShardedPath(dataId);
+            var thumbnail = new Uri($"https://qtn.gold-usergeneratedcontent.net/{path}.{type}.webp");
+            string host = video ? "v" : type == "gif" ? "g" : "w";
+            string extension = video || type == "gif" ? type : "webp";
+            var full = new Uri($"https://{host}.gold-usergeneratedcontent.net/{path}.{extension}");
+            media.Add(new NozomiMedia(thumbnail, video ? thumbnail : full, full, video,
+                IntProperty(item, "width"), IntProperty(item, "height"), extension));
+        }
+        if (media.Count == 0)
+            return null;
+        var tags = new List<string>();
+        foreach (string category in new[] { "general", "artist", "copyright", "character" })
+        {
+            if (!root.TryGetProperty(category, out var group) || group.ValueKind != JsonValueKind.Array)
+                continue;
+            foreach (var tag in group.EnumerateArray())
+            {
+                string? name = StringProperty(tag, "tag");
+                if (!string.IsNullOrWhiteSpace(name))
+                    tags.Add(name);
+            }
+        }
+        return new NozomiPost(id, media, tags.Distinct().ToArray());
+    }
+
+    private static string? StringProperty(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static int IntProperty(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) && number > 0 ? number : 0;
+
+    private static string ShardedPath(string value) => value.Length < 3
+        ? value : $"{value[^1]}/{value[^3..^1]}/{value}";
+
+    private static uint[] DecodeIds(byte[] bytes)
+    {
+        if (bytes.Length % 4 != 0)
+            throw new InvalidDataException("O índice do Nozomi contém um identificador incompleto.");
+        var ids = new uint[bytes.Length / 4];
+        for (int i = 0; i < ids.Length; i++)
+            ids[i] = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(i * 4, 4));
+        return ids;
+    }
+
+    public static HttpRequestMessage CreateRequest(string url)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Referrer = new Uri(Referer);
+        request.Headers.UserAgent.ParseAdd(UserAgent);
+        return request;
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage template, CancellationToken token)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            using var request = CreateRequest(template.RequestUri!.AbsoluteUri);
+            request.Headers.Range = template.Headers.Range;
+            foreach (var encoding in template.Headers.AcceptEncoding)
+                request.Headers.AcceptEncoding.Add(encoding);
+            try
+            {
+                var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token)
+                    .ConfigureAwait(false);
+                if (attempt >= 2 || response.StatusCode is not (HttpStatusCode.RequestTimeout or
+                    HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout))
+                    return response;
+                var retryAfter = response.Headers.RetryAfter;
+                var delay = retryAfter?.Delta ?? retryAfter?.Date - DateTimeOffset.UtcNow ?? TimeSpan.FromMilliseconds(300 * (attempt + 1));
+                if (delay > TimeSpan.FromSeconds(5))
+                    return response;
+                response.Dispose();
+                await Task.Delay(delay < TimeSpan.Zero ? TimeSpan.Zero : delay, token).ConfigureAwait(false);
+            }
+            catch (HttpRequestException) when (attempt < 2)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(300 * (attempt + 1)), token).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task<byte[]> ReadBoundedAsync(HttpContent content, int limit, CancellationToken token)
+    {
+        if (content.Headers.ContentLength > limit)
+            throw new InvalidDataException("A resposta do Nozomi ultrapassa o limite seguro de carregamento. Refine a busca.");
+        await using Stream stream = await content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        using var output = new MemoryStream();
+        byte[] buffer = new byte[Math.Min(limit + 1, 65536)];
+        int count;
+        while ((count = await stream.ReadAsync(buffer, token).ConfigureAwait(false)) != 0)
+        {
+            if (output.Length + count > limit)
+                throw new InvalidDataException("A resposta do Nozomi ultrapassa o limite seguro de carregamento. Refine a busca.");
+            output.Write(buffer, 0, count);
+        }
+        return output.ToArray();
+    }
+
+    public void Dispose()
+    {
+        if (_ownsHttp)
+            _http.Dispose();
+    }
+}

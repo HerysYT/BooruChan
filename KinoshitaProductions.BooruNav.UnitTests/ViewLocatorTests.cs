@@ -1,4 +1,6 @@
 using KinoshitaProductions.BooruNav;
+using KinoshitaProductions.BooruNav.Localization;
+using KinoshitaProductions.BooruNav.Nozomi;
 using KinoshitaProductions.BooruNav.ViewModels;
 using Shouldly;
 using Xunit;
@@ -13,8 +15,11 @@ public class ViewLocatorTests
     private readonly ViewLocator _locator = new();
 
     [Fact]
-    public void Match_is_true_for_view_models() =>
-        _locator.Match(new MainViewModel()).ShouldBeTrue();
+    public void Match_is_true_for_view_models()
+    {
+        using var client = new NozomiClient();
+        _locator.Match(new MainViewModel(client, LocalizationService.Instance)).ShouldBeTrue();
+    }
 
     [Fact]
     public void Match_is_false_for_non_view_models() =>

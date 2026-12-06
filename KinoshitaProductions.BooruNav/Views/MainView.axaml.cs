@@ -20,6 +20,7 @@ public partial class MainView : UserControl
 {
     public const double RowHeight = 176;
     public const string AppName = "Booruちゃん";
+    private const double PhoneWidthLimit = 600;
     private int _exploreAnchor;
     private int _favoritesAnchor;
     private int _tabChange;
@@ -27,6 +28,7 @@ public partial class MainView : UserControl
     private bool _pageCheckQueued;
     private Vector _previewSwipe;
     private TopLevel? _touchTopLevel;
+    private Button? _previewReturnFocus;
 
     public MainView()
     {
@@ -35,6 +37,7 @@ public partial class MainView : UserControl
         SizeChanged += (_, e) => ApplyCompactLayout(e.NewSize.Width);
         TagPopup.PlacementTarget = SearchBox;
         InitializeRatingPicker();
+        InitializePreviewVideoControls();
         AddHandler(KeyDownEvent, OnViewKeyDown, RoutingStrategies.Tunnel);
         SearchBox.PropertyChanged += (_, args) =>
         {
@@ -51,6 +54,7 @@ public partial class MainView : UserControl
             {
                 ObserveRatingModel(Gallery);
                 ObservePagination(Gallery);
+                ObservePreview(Gallery);
             }
         };
     }
@@ -77,6 +81,11 @@ public partial class MainView : UserControl
 
     private async void OnViewKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Key is Key.Escape or Key.BrowserBack && TryCloseGalleryPopup())
+        {
+            e.Handled = true;
+            return;
+        }
         if (DownloadHistoryOverlay.IsVisible || SearchLibraryOverlay.IsVisible)
         {
             if (e.Key is Key.Escape or Key.BrowserBack)
@@ -158,6 +167,14 @@ public partial class MainView : UserControl
             MovePreview(e.Key == Key.Left ? -1 : 1);
             return;
         }
+        if (model.CanPlayVideo && _videoSession is not null && e.Key == Key.Space &&
+            e.KeyModifiers == KeyModifiers.None && e.Source is not Slider and not Button and not ToggleSwitch &&
+            PreviewOptionsButton.Flyout?.IsOpen != true)
+        {
+            e.Handled = true;
+            await TogglePreviewPlaybackAsync();
+            return;
+        }
 
         if (e.Key is Key.Escape or Key.BrowserBack)
         {
@@ -213,6 +230,8 @@ public partial class MainView : UserControl
 
         ++_tabChange;
         DismissTagSuggestions();
+        if (Classes.Contains("mobile") && SearchBox.IsFocused)
+            GalleryScroll.Focus();
         CancelThumbnailPrefetch();
         var siteId = model.ActiveSite.Id;
         var query = model.Query;
@@ -279,7 +298,10 @@ public partial class MainView : UserControl
         if (Gallery is not { } model || e.NewSize.Width <= 0)
             return;
 
-        var columns = Math.Clamp((int)((e.NewSize.Width - 16) / 161), 1, 10);
+        var width = e.NewSize.Width;
+        var columns = Classes.Contains("mobile")
+            ? Math.Clamp((int)((width + 30) / 150), 1, 10)
+            : Math.Clamp((int)((width - 16) / 161), 1, 10);
         if (columns == model.Columns)
             return;
 
@@ -300,39 +322,91 @@ public partial class MainView : UserControl
 
     private void ApplyCompactLayout(double width)
     {
-        var compact = width > 0 && (width < 700 || Classes.Contains("mobile"));
-        if (Classes.Contains("compact") == compact)
+        var phone = Classes.Contains("mobile") && width > 0 && width < PhoneWidthLimit;
+        var compact = width > 0 && width < 700;
+        var phoneChanged = Classes.Contains("phone") != phone;
+        if (!phoneChanged && Classes.Contains("compact") == compact)
             return;
 
         Classes.Set("compact", compact);
-        GalleryHeader.Padding = compact ? new Thickness(12, 9) : new Thickness(18, 13);
-        HeaderGrid.RowDefinitions = new RowDefinitions(compact ? "Auto,Auto,Auto" : "Auto,Auto");
-        Grid.SetRow(GalleryNav, compact ? 1 : 0);
-        Grid.SetColumn(GalleryNav, compact ? 0 : 1);
-        Grid.SetColumnSpan(GalleryNav, compact ? 2 : 1);
-        Grid.SetRow(SourceBar, compact ? 2 : 1);
-        SourceBar.ColumnDefinitions = new ColumnDefinitions(compact ? "*,Auto,Auto" : "Auto,Auto,Auto,*");
+        Classes.Set("phone", phone);
+        var wrapToolbar = compact && !phone;
+        GalleryHeader.Padding = phone ? new Thickness(10, 6) :
+            compact ? new Thickness(12, 9) : new Thickness(18, 13);
+        HeaderGrid.ColumnSpacing = phone ? 6 : 12;
+        HeaderGrid.RowSpacing = phone ? 6 : 10;
+        HeaderGrid.RowDefinitions = new RowDefinitions(phone ? "Auto" :
+            wrapToolbar ? "Auto,Auto,Auto" : "Auto,Auto");
+        Grid.SetRow(GalleryNav, wrapToolbar ? 1 : 0);
+        Grid.SetColumn(GalleryNav, wrapToolbar ? 0 : 1);
+        Grid.SetColumnSpan(GalleryNav, wrapToolbar ? 2 : 1);
+        Grid.SetRow(SourceBar, phone ? 0 : wrapToolbar ? 2 : 1);
+        SourceBar.ColumnSpacing = phone ? 6 : 8;
+        SourceBar.ColumnDefinitions = new ColumnDefinitions(phone ? "*,Auto" :
+            compact ? "*,Auto,Auto" : "Auto,Auto,Auto,*");
         SourceBar.RowDefinitions = new RowDefinitions(compact ? "Auto,Auto" : "Auto");
         BooruSelector.Width = compact ? double.NaN : 158;
         foreach (var tools in new Control[] { SearchTools, FavoriteTools })
         {
             Grid.SetRow(tools, compact ? 1 : 0);
             Grid.SetColumn(tools, compact ? 0 : 3);
-            Grid.SetColumnSpan(tools, compact ? 3 : 1);
+            Grid.SetColumnSpan(tools, phone ? 2 : compact ? 3 : 1);
         }
-        Grid.SetColumn(PostPreview, compact ? 0 : 1);
-        PostPreview.Width = compact ? double.NaN : 330;
-        PostPreview.Margin = compact ? default : new Thickness(12, 4, 4, 4);
+        SearchTools.ColumnDefinitions = new ColumnDefinitions(phone ? "*,Auto,Auto,Auto" : "*,Auto,Auto");
+        Grid.SetRow(BulkSelectionBar, phone ? 5 : 2);
+        if (BulkSaveSelectedButton.Flyout is Flyout confirmation)
+            confirmation.Placement = phone ? PlacementMode.TopEdgeAlignedRight : PlacementMode.BottomEdgeAlignedRight;
+        if (phoneChanged)
+        {
+            MobileGalleryOptionsButton.Flyout?.Hide();
+            BulkDownloadButton.Flyout?.Hide();
+            PlacePhoneNavigation(phone);
+            PlacePhonePreviewActions(phone);
+        }
+    }
+
+    private void PlacePhoneNavigation(bool phone)
+    {
+        var restoreFocus = ExploreTab.IsFocused ? ExploreTab : FavoritesTab.IsFocused ? FavoritesTab : null;
+        RatingButton.Flyout?.Hide();
+        if (phone)
+        {
+            GalleryNav.Children.Remove(ExploreTab);
+            GalleryNav.Children.Remove(FavoritesTab);
+            PhoneNavDestinations.Children.Add(ExploreTab);
+            PhoneNavDestinations.Children.Add(FavoritesTab);
+            Grid.SetColumn(FavoritesTab, 1);
+
+            GalleryNav.Children.Remove(RatingTools);
+            Grid.SetColumn(RatingTools, 3);
+            RatingTools.Margin = default;
+            SearchTools.Children.Add(RatingTools);
+        }
+        else
+        {
+            PhoneNavDestinations.Children.Remove(ExploreTab);
+            PhoneNavDestinations.Children.Remove(FavoritesTab);
+            SearchTools.Children.Remove(RatingTools);
+            RatingTools.Margin = new Thickness(0, 0, 10, 0);
+            GalleryNav.Children.Insert(0, RatingTools);
+            GalleryNav.Children.Insert(1, ExploreTab);
+            GalleryNav.Children.Insert(2, FavoritesTab);
+        }
+        if (restoreFocus is not null)
+            Dispatcher.UIThread.Post(() => restoreFocus.Focus(), DispatcherPriority.Loaded);
     }
 
     private void OnTileClick(object? sender, RoutedEventArgs e)
     {
-        if (ReferenceEquals(e.Source, sender) && sender is Button { DataContext: GalleryTile tile })
+        if (ReferenceEquals(e.Source, sender) && sender is Button { DataContext: GalleryTile tile } button)
         {
             if (Gallery?.IsBulkSelecting == true)
                 Gallery.ToggleBulkPost(tile);
             else
+            {
+                _previewReturnFocus = button;
                 Gallery?.ShowPreview(tile.Post);
+            }
         }
     }
 
@@ -393,6 +467,11 @@ public partial class MainView : UserControl
     {
         if (e.Handled)
             return;
+        if (TryCloseGalleryPopup())
+        {
+            e.Handled = true;
+            return;
+        }
         if (TryCloseDownloadHistory() || SearchLibraryOverlay.IsVisible)
         {
             CloseSearchLibrary();
@@ -409,6 +488,8 @@ public partial class MainView : UserControl
             return;
         if (_postTagTarget is not null)
             OnApplyPostTags(sender, e);
+        else if (PreviewOptionsButton.Flyout is { IsOpen: true } options)
+            options.Hide();
         else if (BulkSaveSelectedButton.Flyout is { IsOpen: true } confirmation)
             confirmation.Hide();
         else if (model.IsBulkSelecting)
@@ -432,27 +513,6 @@ public partial class MainView : UserControl
             GalleryScroll.Offset = new Vector(0, rowStart);
         else if (rowStart + RowHeight > y + viewport)
             GalleryScroll.Offset = new Vector(0, rowStart + RowHeight - viewport);
-    }
-
-    private async void OnPlayVideo(object? sender, RoutedEventArgs e)
-    {
-        if (Gallery?.SelectedMedia is not { IsVideo: true } media)
-            return;
-        if (TopLevel.GetTopLevel(this) is not Window owner)
-        {
-            await OpenInBrowserAsync(media.MediaUrl);
-            return;
-        }
-
-        try
-        {
-            await VideoPlayback.OpenAsync(owner, media.MediaUrl, AppName);
-        }
-        catch (Exception ex)
-        {
-            Trace.TraceWarning("Unable to start video playback: {0}", ex.Message);
-            await ShowActionErrorAsync("Gallery_VideoUnavailable");
-        }
     }
 
     private async void OnOpenImage(object? sender, RoutedEventArgs e)
@@ -543,6 +603,8 @@ public partial class MainView : UserControl
         _touchTopLevel = null;
         _previewSwipe = default;
         ClosePostTagPanel();
+        ObservePreview(null);
+        _previewReturnFocus = null;
         ObserveRatingModel(null);
         ObservePagination(null);
         DismissTagSuggestions();
@@ -563,6 +625,7 @@ public partial class MainView : UserControl
         }
         ObserveRatingModel(Gallery);
         ObservePagination(Gallery);
+        ObservePreview(Gallery);
         _ = RestoreDownloadFolderAsync();
         if (Gallery is { } model)
             _ = model.RefreshFavoritesAsync();

@@ -62,7 +62,10 @@ public partial class MainView
 
     private void SyncRatingPicker(BooruSite site)
     {
-        _toolbarRatings.SetState(ContentRatings.Available(site), ContentRatings.GetSelection(site));
+        var available = ContentRatings.Available(site);
+        var selected = ContentRatings.GetSelection(site);
+        _toolbarRatings.SetState(available, selected);
+        RatingButton.Classes.Set("filtered", available != ContentRatingFilter.None && selected != available);
         RatingSummary.Text = RatingPicker.Summarize(site);
         AutomationProperties.SetName(RatingButton, LocalizationService.Instance.Get("Booru_RatingLabel") + " · " + RatingSummary.Text);
     }
@@ -160,16 +163,28 @@ public partial class MainView
         var rating = new RatingPicker { Name = "BooruRatingInput" };
         var ratingField = new StackPanel { Spacing = 4 };
         AddField(ratingField, text.Get("Booru_RatingHint"), rating);
+        var nozomiNotice = new TextBlock
+        {
+            Name = "NozomiContentNotice", Text = text.Get("Booru_NozomiContentNotice"),
+            Foreground = Brush.Parse("#F3CE83"), TextWrapping = TextWrapping.Wrap
+        };
+        AutomationProperties.SetLiveSetting(nozomiNotice, AutomationLiveSetting.Polite);
+        fields.Children.Add(nozomiNotice);
         var availableRatings = ContentRatingFilter.None;
         var detectedAddress = original?.BaseUri;
         var detection = original is null ? null : new BooruApiDetection(original.Engine, original.Id == model.ActiveSite.Id && model.RequiresCredentials);
 
-        BooruEngine? SelectedEngine() => kind.SelectedIndex switch
-        {
-            1 => BooruEngine.Dapi,
-            2 => BooruEngine.Danbooru,
-            _ => detection?.Engine
-        };
+        bool IsNozomiAddress() =>
+            BooruSite.TryParseBaseUri(address.Text ?? "", out var uri) && uri == BooruSite.Nozomi.BaseUri;
+
+        BooruEngine? SelectedEngine() => IsNozomiAddress()
+            ? BooruEngine.Nozomi
+            : kind.SelectedIndex switch
+            {
+                1 => BooruEngine.Dapi,
+                2 => BooruEngine.Danbooru,
+                _ => detection?.Engine
+            };
 
         void UpdateRatings(BooruEngine? engine, Uri? uri)
         {
@@ -223,6 +238,7 @@ public partial class MainView
         fields.Children.Add(apiOptions);
         fields.Children.Add(ratingField);
 
+        var test = new Button { Name = "BooruTestButton", Content = text.Get("Booru_Test") };
         var status = new TextBlock { Name = "BooruEditorStatus", TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse("#E4C8F0") };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         var credentialAddress = original?.BaseUri;
@@ -246,6 +262,11 @@ public partial class MainView
         void UpdateEngineFields()
         {
             var configured = SelectedEngine();
+            var isNozomi = configured == BooruEngine.Nozomi;
+            nozomiNotice.IsVisible = isNozomi;
+            apiOptions.IsVisible = !isDefault && !isNozomi;
+            authentication.IsVisible = !isNozomi;
+            test.IsVisible = !isNozomi;
             var engineLabel = configured switch
             {
                 BooruEngine.Dapi => "DAPI",
@@ -272,9 +293,9 @@ public partial class MainView
             if (dialog is not null)
             {
                 var height = ratingField.IsVisible ? 570 : 430;
-                if (authentication.IsExpanded)
+                if (authentication.IsVisible && authentication.IsExpanded)
                     height += 210;
-                if (apiOptions.IsExpanded)
+                if (apiOptions.IsVisible && apiOptions.IsExpanded)
                     height += 56;
                 dialog.Height = Math.Min(height, dialog.MaxHeight);
             }
@@ -297,7 +318,6 @@ public partial class MainView
 
         var buttons = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var remove = new Button { Name = "BooruRemoveButton", Content = text.Get("Booru_Remove"), IsVisible = original is not null && !isDefault };
-        var test = new Button { Name = "BooruTestButton", Content = text.Get("Booru_Test") };
         var cancel = new Button { Content = text.Get("Booru_Cancel"), IsCancel = true };
         var save = new Button { Name = "BooruSaveButton", Content = text.Get("Booru_Save"), IsDefault = true,
             Background = Brush.Parse("#76509A"), Foreground = Brushes.White };
@@ -353,8 +373,8 @@ public partial class MainView
             }
             if (engine == BooruEngine.Nozomi)
             {
-                status.Text = string.Format(text.CurrentLanguage, text.Get("Booru_Duplicate"), BooruSite.Nozomi.Name);
-                return null;
+                var nozomiName = name.Text?.Trim();
+                return string.IsNullOrEmpty(nozomiName) ? BooruSite.Nozomi : BooruSite.Nozomi with { Name = nozomiName };
             }
             if (!string.IsNullOrWhiteSpace(combined.Text))
             {

@@ -37,14 +37,29 @@ public class GalleryActionsTests
             window.Show();
             try
             {
-                var select = view.FindControl<Button>("BulkSelectButton").ShouldNotBeNull();
+                var select = view.FindControl<Button>(mobile ? "MobileGalleryOptionsButton" : "BulkSelectButton").ShouldNotBeNull();
                 var bar = view.FindControl<Control>("BulkSelectionBar").ShouldNotBeNull();
                 var download = view.FindControl<Button>("BulkSaveSelectedButton").ShouldNotBeNull();
                 select.IsEffectivelyVisible.ShouldBeTrue();
                 select.GetVisualDescendants().OfType<PathIcon>().ShouldNotBeEmpty();
                 AutomationProperties.GetName(select).ShouldNotBeNullOrWhiteSpace();
                 bar.IsVisible.ShouldBeFalse();
-                Click(select);
+                if (mobile)
+                {
+                    var center = select.TranslatePoint(new Point(select.Bounds.Width / 2, select.Bounds.Height / 2), window)
+                        .ShouldNotBeNull();
+                    window.MouseDown(center, MouseButton.Left);
+                    window.MouseUp(center, MouseButton.Left);
+                    Dispatcher.UIThread.RunJobs();
+                    var menu = select.Flyout.ShouldBeOfType<MenuFlyout>();
+                    menu.IsOpen.ShouldBeTrue();
+                    menu.Items.OfType<MenuItem>().Single(item => item.Name == "PhoneSelectMenuItem")
+                        .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    menu.Hide();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                else
+                    Click(select);
                 model.IsBulkSelecting.ShouldBeTrue();
                 bar.IsVisible.ShouldBeTrue();
                 download.IsEnabled.ShouldBeFalse();

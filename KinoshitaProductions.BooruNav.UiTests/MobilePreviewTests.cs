@@ -16,11 +16,67 @@ using KinoshitaProductions.BooruNav.Nozomi;
 using KinoshitaProductions.BooruNav.ViewModels;
 using KinoshitaProductions.BooruNav.Views;
 using Shouldly;
+using Xunit;
 
 namespace KinoshitaProductions.BooruNav.UiTests;
 
 public class MobilePreviewTests
 {
+    [AvaloniaTheory]
+    [InlineData(360, true)]
+    [InlineData(1200, false)]
+    public async Task Selected_media_fills_the_view_with_controls_above_and_below(int width, bool mobile)
+    {
+        using var nozomi = new NozomiClient();
+        using var http = new HttpClient(new GalleryFixture());
+        var model = new MainViewModel(nozomi, LocalizationService.Instance, remote: new RemoteBooruClient(http));
+        await model.SearchAsync();
+        var view = new MainView { DataContext = model };
+        if (mobile)
+            view.Classes.Add("mobile");
+        var window = new Window { Width = width, Height = 760, Content = view };
+        window.Show();
+        try
+        {
+            model.ShowPreview(model.Rows[0].Tiles[0].Post);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            var preview = view.FindControl<Border>("PostPreview").ShouldNotBeNull();
+            var image = view.FindControl<Border>("PreviewImageSurface").ShouldNotBeNull();
+            var close = view.FindControl<Button>("PreviewCloseButton").ShouldNotBeNull();
+            var download = view.FindControl<Button>("DownloadButton").ShouldNotBeNull();
+            preview.Bounds.Width.ShouldBe(view.Bounds.Width, 1);
+            preview.Bounds.Height.ShouldBe(view.Bounds.Height, 1);
+            view.FindControl<Border>("GalleryHeader")!.IsVisible.ShouldBeFalse();
+            view.FindControl<ScrollViewer>("GalleryScroll")!.IsEnabled.ShouldBeFalse();
+            image.Bounds.Width.ShouldBeGreaterThan(width - 40);
+            image.Bounds.Height.ShouldBeGreaterThan(300);
+            close.Bounds.Height.ShouldBeGreaterThanOrEqualTo(44);
+            download.Bounds.Height.ShouldBeGreaterThanOrEqualTo(44);
+
+            var mediaTop = image.TranslatePoint(default, view).ShouldNotBeNull().Y;
+            var mediaBottom = mediaTop + image.Bounds.Height;
+            var closeTop = close.TranslatePoint(default, view).ShouldNotBeNull().Y;
+            var downloadTop = download.TranslatePoint(default, view).ShouldNotBeNull().Y;
+            (closeTop + close.Bounds.Height).ShouldBeLessThanOrEqualTo(mediaTop);
+            downloadTop.ShouldBeGreaterThanOrEqualTo(mediaBottom);
+
+            var closeCenter = close.TranslatePoint(new Point(close.Bounds.Width / 2, close.Bounds.Height / 2), window)
+                .ShouldNotBeNull();
+            window.MouseDown(closeCenter, MouseButton.Left);
+            window.MouseUp(closeCenter, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            model.HasSelection.ShouldBeFalse();
+            view.FindControl<Border>("GalleryHeader")!.IsVisible.ShouldBeTrue();
+            view.FindControl<ScrollViewer>("GalleryScroll")!.IsEnabled.ShouldBeTrue();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task Mobile_tag_block_editor_cycles_modes_saves_both_lists_and_restores_focus_on_back()
     {
@@ -37,7 +93,7 @@ public class MobilePreviewTests
         window.Show();
         try
         {
-            var open = view.FindControl<Button>("OpenTagBlocksButton").ShouldNotBeNull();
+            var open = view.FindControl<Button>("MobileGalleryOptionsButton").ShouldNotBeNull();
             var overlay = view.FindControl<Grid>("TagBlocksOverlay").ShouldNotBeNull();
             var input = view.FindControl<TextBox>("TagRuleInput").ShouldNotBeNull();
             var scope = view.FindControl<ComboBox>("TagRuleScope").ShouldNotBeNull();
@@ -46,7 +102,7 @@ public class MobilePreviewTests
             var count = view.FindControl<TextBlock>("ActiveTagBlockCount").ShouldNotBeNull();
             open.Bounds.Height.ShouldBeGreaterThanOrEqualTo(44);
             open.Focus();
-            Click(open);
+            OpenTagBlocksFromPhoneMenu(window, open);
             overlay.IsVisible.ShouldBeTrue();
             input.Text = "-bara";
             Click(addRule);
@@ -71,7 +127,7 @@ public class MobilePreviewTests
             model.Rows.SelectMany(row => row.Tiles).Select(tile => tile.Post.Id).ShouldBe([11u]);
             count.Text.ShouldBe("2");
 
-            Click(open);
+            OpenTagBlocksFromPhoneMenu(window, open);
             rules.Items.OfType<TagRuleEditorItem>().Select(entry => entry.Tag).ShouldBe(["bara"]);
             scope.SelectedIndex = 1;
             rules.Items.OfType<TagRuleEditorItem>().Select(entry => entry.Tag).ShouldBe(["unused_tag"]);
@@ -114,6 +170,21 @@ public class MobilePreviewTests
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
         }
+    }
+
+    private static void OpenTagBlocksFromPhoneMenu(Window window, Button open)
+    {
+        var center = open.TranslatePoint(new Point(open.Bounds.Width / 2, open.Bounds.Height / 2), window)
+            .ShouldNotBeNull();
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        var menu = open.Flyout.ShouldBeOfType<MenuFlyout>();
+        menu.IsOpen.ShouldBeTrue();
+        var tags = menu.Items.OfType<MenuItem>().Single(item => item.Name == "PhoneTagBlocksMenuItem");
+        tags.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Hide();
+        Dispatcher.UIThread.RunJobs();
     }
 
     [AvaloniaFact]

@@ -23,6 +23,11 @@ public partial class MainView
         var overlay = this.FindControl<DownloadHistoryView>("DownloadHistoryOverlay");
         if (overlay is null || overlay.IsVisible) return;
         BulkDownloadButton.Flyout?.Hide();
+        if (Classes.Contains("phone"))
+        {
+            MobileGalleryOptionsButton.Flyout?.Hide();
+            MobileGalleryOptionsButton.Focus();
+        }
         DismissTagSuggestions();
         _focusBeforeDownloadHistory = TopLevel.GetTopLevel(this)?.FocusManager.GetFocusedElement();
         if (!_historyCloseWired)
@@ -30,7 +35,8 @@ public partial class MainView
             overlay.Closed += (_, _) =>
             {
                 GallerySurface.IsEnabled = true;
-                _focusBeforeDownloadHistory?.Focus();
+                if (_focusBeforeDownloadHistory?.Focus() != true)
+                    (Classes.Contains("phone") ? MobileGalleryOptionsButton : BulkDownloadButton).Focus();
                 _focusBeforeDownloadHistory = null;
             };
             _historyCloseWired = true;

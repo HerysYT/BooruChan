@@ -13,7 +13,7 @@ sealed class Program
     public static void Main(string[] args)
     {
         if (OperatingSystem.IsWindows())
-            VideoPlayback.OpenHandler = (owner, uri, title) => new VideoPlayerWindow(uri, title).ShowDialog(owner);
+            VideoPlayback.CreateSession = () => new DesktopVideoSession();
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }

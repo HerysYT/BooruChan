@@ -23,7 +23,8 @@ public partial class MainViewModel
     [ObservableProperty] private bool _isInitializingBoorus;
     [ObservableProperty] private bool _requiresCredentials;
 
-    public bool CanConfigureBooru => ActiveSite.Engine != BooruEngine.Nozomi && !IsInitializingBoorus;
+    public bool CanConfigureBooru => !IsInitializingBoorus &&
+        (ActiveSite.Engine != BooruEngine.Nozomi || Sites.Contains(ActiveSite));
     public bool SupportsRatings => ContentRatings.Available(ActiveSite) != ContentRatingFilter.None;
     public bool CanFilterRatings => SupportsRatings && !IsInitializingBoorus;
 

@@ -83,6 +83,8 @@ public partial class App : Application
         services.AddSingleton(_ => new MediaDownloader(CreateHttpClient(DecompressionMethods.None, mediaReferer: true)));
         services.AddSingleton(_ => new DownloadFolderStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "download-folder.txt")));
+        services.AddSingleton(_ => new VideoPreferencesStore(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "start-videos-muted.txt")));
         services.AddSingleton(_ => new TagBlockStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "blocked-tags.json")));
         services.AddSingleton(_ => new SearchLibraryStore(Path.Combine(

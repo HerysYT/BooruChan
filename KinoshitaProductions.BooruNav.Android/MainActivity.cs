@@ -18,6 +18,8 @@ public class MainActivity : AvaloniaMainActivity
 {
     private static WeakReference<MainActivity>? _current;
     private bool _resumed;
+    internal static bool IsForeground { get; private set; }
+    internal static event Action<bool>? ForegroundChanged;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -29,11 +31,15 @@ public class MainActivity : AvaloniaMainActivity
     {
         base.OnResume();
         _resumed = true;
+        IsForeground = true;
+        ForegroundChanged?.Invoke(true);
     }
 
     protected override void OnPause()
     {
         _resumed = false;
+        IsForeground = false;
+        ForegroundChanged?.Invoke(false);
         base.OnPause();
     }
 

@@ -26,8 +26,9 @@
         <StreamGeometry x:Key="FavoriteFilledIcon">M12,1 L15.5,8.3 L23.5,9.4 L17.7,15 L19.1,23 L12,19.2 L4.9,23 L6.3,15 L0.5,9.4 L8.5,8.3 Z</StreamGeometry>
         <StreamGeometry x:Key="EnlargeIcon">M3,3 H10 V5 H5 V10 H3 Z M14,3 H21 V10 H19 V5 H14 Z M3,14 H5 V19 H10 V21 H3 Z M19,14 H21 V21 H14 V19 H19 Z</StreamGeometry>
         <StreamGeometry x:Key="ExternalIcon">M4,4 H11 V6 H6 V18 H18 V13 H20 V20 H4 Z M13,3 H21 V11 H19 V6.4 L11,14.4 L9.6,13 L17.6,5 H13 Z</StreamGeometry>
-        <StreamGeometry x:Key="PlayIcon">M7,3 L21,12 L7,21 Z</StreamGeometry>
         <StreamGeometry x:Key="MoreIcon">M5,10 A2,2 0 1 0 5,14 A2,2 0 1 0 5,10 M12,10 A2,2 0 1 0 12,14 A2,2 0 1 0 12,10 M19,10 A2,2 0 1 0 19,14 A2,2 0 1 0 19,10</StreamGeometry>
+        <StreamGeometry x:Key="SpeakerIcon">M2,9 H6 L12,4 V20 L6,15 H2 Z M15,8 C18,10 18,14 15,16 L14,14.5 C16,13 16,11 14,9.5 Z M17,4.5 C24,8 24,16 17,19.5 L16,18 C22,15 22,9 16,6 Z</StreamGeometry>
+        <StreamGeometry x:Key="SpeakerMutedIcon">M2,9 H6 L12,4 V20 L6,15 H2 Z M15,8 L18.5,11.5 L22,8 L23,9 L19.5,12.5 L23,16 L22,17 L18.5,13.5 L15,17 L14,16 L17.5,12.5 L14,9 Z</StreamGeometry>
         <StreamGeometry x:Key="TagIcon">F0 M3,3 H12 L22,13 L13,22 L3,12 Z M5,5 V11.2 L13,19.2 L19.2,13 L11.2,5 Z M8,6.5 A1.5,1.5 0 1 0 8,9.5 A1.5,1.5 0 1 0 8,6.5</StreamGeometry>
         <StreamGeometry x:Key="TagIncludeIcon">M10,3 H14 V10 H21 V14 H14 V21 H10 V14 H3 V10 H10 Z</StreamGeometry>
         <StreamGeometry x:Key="TagBlockIcon">M3,10 H21 V14 H3 Z</StreamGeometry>
@@ -114,6 +115,14 @@
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="Foreground" Value="#D7D0E1"/>
         </Style>
+        <Style Selector="Button.nav StackPanel">
+            <Setter Property="Orientation" Value="Horizontal"/>
+            <Setter Property="Spacing" Value="7"/>
+        </Style>
+        <Style Selector="PathIcon.nav-icon">
+            <Setter Property="Width" Value="15"/>
+            <Setter Property="Height" Value="15"/>
+        </Style>
         <Style Selector="Button.nav.current /template/ ContentPresenter">
             <Setter Property="Background" Value="#383047"/>
             <Setter Property="BorderBrush" Value="#6F537F"/>
@@ -133,7 +142,7 @@
         <Style Selector="views|MainView.compact :is(Control).desktop-hint">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector="views|MainView.mobile.preview-open :is(Control).gallery-chrome">
+        <Style Selector="views|MainView.preview-open :is(Control).gallery-chrome">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
         <Style Selector="views|MainView.post-tags-open :is(Control).gallery-chrome, views|MainView.post-tags-open ScrollViewer#GalleryScroll">
@@ -148,19 +157,36 @@
         <Style Selector="views|MainView.post-tags-open :is(Control).post-media-only">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector="views|MainView.mobile.preview-open ScrollViewer#GalleryScroll">
+        <Style Selector="views|MainView.preview-open ScrollViewer#GalleryScroll">
             <Setter Property="IsEnabled" Value="False"/>
             <Setter Property="Opacity" Value="0"/>
         </Style>
-        <Style Selector="views|MainView.mobile Button.gallery-action, views|MainView.mobile Button.tag">
+        <Style Selector="Border#PostPreview Button.gallery-action">
             <Setter Property="MinHeight" Value="44"/>
             <Setter Property="MinWidth" Value="44"/>
+        </Style>
+        <Style Selector="views|MainView.compact Border#PostPreview">
+            <Setter Property="Padding" Value="8"/>
+        </Style>
+        <Style Selector="views|MainView.mobile Button.gallery-action, views|MainView.mobile Button.tag">
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="MinWidth" Value="48"/>
         </Style>
         <Style Selector="ComboBox#BooruSelector, TextBox#SearchBox">
             <Setter Property="MinHeight" Value="38"/>
         </Style>
         <Style Selector="views|MainView.mobile ComboBox#BooruSelector, views|MainView.mobile TextBox#SearchBox">
-            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="FontSize" Value="16"/>
+        </Style>
+        <Style Selector="views|MainView.phone ComboBox#BooruSelector">
+            <Setter Property="Padding" Value="7,0,5,0"/>
+        </Style>
+        <Style Selector="Grid.source-choice">
+            <Setter Property="ColumnSpacing" Value="8"/>
+        </Style>
+        <Style Selector="views|MainView.phone ComboBox#BooruSelector Grid.source-choice">
+            <Setter Property="ColumnSpacing" Value="5"/>
         </Style>
         <Style Selector="Button#ClearSearchButton">
             <Setter Property="Width" Value="36"/>
@@ -168,8 +194,8 @@
             <Setter Property="ToolTip.Tip" Value="{i18n:Translate Gallery_ClearSearchShortcut}"/>
         </Style>
         <Style Selector="views|MainView.mobile Button#ClearSearchButton">
-            <Setter Property="Width" Value="44"/>
-            <Setter Property="Height" Value="44"/>
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="Height" Value="48"/>
             <Setter Property="ToolTip.Tip" Value="{i18n:Translate Gallery_ClearSearch}"/>
         </Style>
         <Style Selector="views|MainView:not(.mobile) Button#ExploreTab"><Setter Property="ToolTip.Tip" Value="Ctrl+1"/></Style>
@@ -198,49 +224,250 @@
         <Style Selector="views|MainView.mobile :is(Button).download-feedback-action">
             <Setter Property="Grid.Row" Value="1"/>
         </Style>
+        <Style Selector="Border#GalleryBottomNavigation">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.phone:not(.bulk-selecting) Border#GalleryBottomNavigation">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="views|MainView.phone.preview-open Border#GalleryBottomNavigation">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.phone Border#GalleryBottomNavigation Button.nav">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="MinHeight" Value="56"/>
+            <Setter Property="Padding" Value="16,6"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+        <Style Selector="views|MainView.phone Border#GalleryBottomNavigation Button.nav StackPanel">
+            <Setter Property="Orientation" Value="Vertical"/>
+            <Setter Property="Spacing" Value="4"/>
+        </Style>
+        <Style Selector="views|MainView.phone Border#GalleryBottomNavigation TextBlock.nav-label">
+            <Setter Property="IsVisible" Value="True"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <Style Selector="views|MainView.phone Border#GalleryBottomNavigation PathIcon">
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="20"/>
+        </Style>
+        <Style Selector="StackPanel#GalleryBrand">
+            <Setter Property="Spacing" Value="11"/>
+        </Style>
+        <Style Selector="StackPanel#GalleryBrand TextBlock">
+            <Setter Property="FontSize" Value="23"/>
+        </Style>
+        <Style Selector="StackPanel#GalleryBrand Image">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+        </Style>
+        <Style Selector="StackPanel#FavoriteTools">
+            <Setter Property="IsVisible" Value="{Binding IsFavoritesView}"/>
+        </Style>
+        <Style Selector="views|MainView.phone StackPanel#GalleryBrand, views|MainView.phone WrapPanel#GalleryNav,
+                         views|MainView.phone Button#AddBooruButton, views|MainView.phone Button#ManageBooruButton,
+                         views|MainView.phone StackPanel#FavoriteTools, views|MainView.phone Button#OpenSearchLibraryButton">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector=":is(Control).phone-only">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.phone :is(Control).phone-only">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="MenuItem.phone-menu-item">
+            <Setter Property="MinHeight" Value="48"/>
+        </Style>
+        <Style Selector="views|MainView.phone Grid#GalleryStatusBar:not(.loading):not(.paused):not(.failed):not(.credentials),
+                         views|MainView.phone Grid#GalleryStatusBar:not(.loading):not(.paused):not(.failed):not(.populated)">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border#BulkSelectionBar">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.bulk-selecting:not(.preview-open) Border#BulkSelectionBar">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="views|MainView.phone Border#BulkSelectionBar">
+            <Setter Property="BorderThickness" Value="0,1,0,0"/>
+            <Setter Property="Padding" Value="8,4,8,6"/>
+        </Style>
+        <Style Selector="views|MainView.phone Border#BulkSelectionBar Button.icon-action">
+            <Setter Property="Padding" Value="6,3"/>
+        </Style>
+        <Style Selector="views|MainView.phone TextBlock.bulk-selection-caption">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.phone :is(Control).rating-detail">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="TextBlock#RatingUnavailable">
+            <Setter Property="Text" Value="{i18n:Translate Booru_RatingUnavailableShort}"/>
+        </Style>
+        <Style Selector="views|MainView.phone TextBlock#RatingUnavailable">
+            <Setter Property="Text" Value="{i18n:Translate Booru_RatingUnavailableCompact}"/>
+            <Setter Property="MinWidth" Value="60"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#RatingButton">
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#RatingButton StackPanel">
+            <Setter Property="Spacing" Value="5"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#RatingButton.filtered /template/ ContentPresenter">
+            <Setter Property="Background" Value="#443253"/>
+            <Setter Property="BorderBrush" Value="#C798E3"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#RatingButton.filtered PathIcon">
+            <Setter Property="Foreground" Value="#EFCDFF"/>
+        </Style>
+        <Style Selector="Ellipse.active-filter-dot">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#RatingButton.filtered Ellipse.active-filter-dot">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#RatingButton PathIcon">
+            <Setter Property="Width" Value="15"/>
+            <Setter Property="Height" Value="15"/>
+        </Style>
+        <Style Selector="PathIcon.rating-main-icon">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+        </Style>
+        <Style Selector="Grid#GalleryShelf">
+            <Setter Property="Margin" Value="12,10"/>
+        </Style>
+        <Style Selector="views|MainView.phone Grid#GalleryShelf">
+            <Setter Property="Margin" Value="8,6"/>
+        </Style>
+        <Style Selector="views|MainView.mobile ScrollViewer#GalleryScroll">
+            <Setter Property="Focusable" Value="True"/>
+        </Style>
+        <Style Selector="views|MainView.mobile Button.tag-suggestion">
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+        <Style Selector="Button#SearchSubmitButton">
+            <Setter Property="Padding" Value="17,4"/>
+        </Style>
+        <Style Selector="Button#SearchSubmitButton PathIcon">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#SearchSubmitButton">
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#SearchSubmitButton TextBlock">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#SearchSubmitButton PathIcon">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="UniformGrid#PreviewActions">
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+        </Style>
+        <Style Selector="views|MainView.phone Grid#PhonePreviewActions Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="5,4"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#PostTagsButton, views|MainView.phone Button#PreviewOptionsButton">
+            <Setter Property="Padding" Value="10,0"/>
+        </Style>
+        <Style Selector="views|MainView.phone StackPanel.phone-action-content">
+            <Setter Property="Orientation" Value="Vertical"/>
+            <Setter Property="Spacing" Value="3"/>
+        </Style>
+        <Style Selector="views|MainView.phone StackPanel.phone-action-content TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="views|MainView.phone StackPanel.preview-details, views|MainView.phone UniformGrid#PreviewActions">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.mobile Border#PostPreview Button.gallery-action">
+            <Setter Property="MinHeight" Value="48"/>
+            <Setter Property="MinWidth" Value="48"/>
+        </Style>
+        <Style Selector="Slider#PreviewVideoSeek, Slider#PreviewVolumeSlider">
+            <Setter Property="MinHeight" Value="28"/>
+        </Style>
+        <Style Selector="views|MainView.mobile Slider#PreviewVideoSeek, views|MainView.mobile Slider#PreviewVolumeSlider">
+            <Setter Property="MinHeight" Value="48"/>
+        </Style>
+        <Style Selector="Button#PreviewMuteButton PathIcon.sound-on, Button#PreviewMuteButton.audio-muted PathIcon.sound-off">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="Button#PreviewMuteButton.audio-muted PathIcon.sound-on, Button#PreviewMuteButton:not(.audio-muted) PathIcon.sound-off">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Button.viewer-option, ToggleSwitch#PreviewStartMuted">
+            <Setter Property="MinHeight" Value="44"/>
+        </Style>
+        <Style Selector="views|MainView.mobile Button.viewer-option">
+            <Setter Property="MinHeight" Value="48"/>
+        </Style>
+        <Style Selector="views|MainView.mobile ToggleSwitch#PreviewStartMuted">
+            <Setter Property="MinHeight" Value="48"/>
+        </Style>
     </UserControl.Styles>
 
     <ThemeVariantScope RequestedThemeVariant="Dark">
     <Grid>
-    <Grid x:Name="GallerySurface" RowDefinitions="Auto,3,Auto,*,Auto">
+    <Grid x:Name="GallerySurface" RowDefinitions="Auto,3,Auto,*,Auto,Auto">
         <Border x:Name="GalleryHeader" Classes="gallery-chrome" Background="#1D1D29" BorderBrush="#3A3747" BorderThickness="0,0,0,1" Padding="18,13">
             <Grid x:Name="HeaderGrid" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowSpacing="10">
-                <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
-                    <Image Source="/Assets/BooruChan.png" Width="28" Height="28" Stretch="Uniform"/>
-                    <TextBlock Text="{x:Static views:MainView.AppName}" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <StackPanel x:Name="GalleryBrand" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="/Assets/BooruChan.png" Stretch="Uniform"/>
+                    <TextBlock Text="{x:Static views:MainView.AppName}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
                 <WrapPanel x:Name="GalleryNav" Grid.Column="1" Orientation="Horizontal">
-                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center" IsVisible="{Binding !IsFavoritesView}">
+                    <StackPanel x:Name="RatingTools" Margin="0,0,10,0" VerticalAlignment="Center" IsVisible="{Binding !IsFavoritesView}">
                         <Button x:Name="RatingButton" Classes="gallery-action" Padding="10,5"
                                 IsVisible="{Binding SupportsRatings}" IsEnabled="{Binding CanFilterRatings}"
                                 AutomationProperties.Name="{i18n:Translate Booru_RatingLabel}"
                                 ToolTip.Tip="{i18n:Translate Booru_RatingHint}">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <PathIcon Width="14" Height="14" Foreground="#D7C5E3"
-                                          Data="M3,4 H21 V6 L14,13 V20 L10,22 V13 L3,6 Z"/>
-                                <TextBlock Classes="desktop-hint" Text="{i18n:Translate Booru_RatingLabel}" VerticalAlignment="Center"/>
-                                <Border Background="#3D324C" CornerRadius="5" Padding="7,3">
+                                <Grid>
+                                    <PathIcon Classes="rating-main-icon" Foreground="#D7C5E3"
+                                              Data="M3,4 H21 V6 L14,13 V20 L10,22 V13 L3,6 Z"/>
+                                    <Ellipse Classes="active-filter-dot" Width="5" Height="5" Fill="#F0BCFF"
+                                             HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                                </Grid>
+                                <TextBlock Classes="phone-only" Text="{i18n:Translate Mobile_Filters}" VerticalAlignment="Center"/>
+                                <TextBlock Classes="desktop-hint rating-detail" Text="{i18n:Translate Booru_RatingLabel}" VerticalAlignment="Center"/>
+                                <Border Classes="rating-detail" Background="#3D324C" CornerRadius="5" Padding="7,3">
                                     <TextBlock x:Name="RatingSummary" Foreground="#F2E4FF" FontSize="12"/>
                                 </Border>
-                                <PathIcon Width="9" Height="9" Foreground="#D7C5E3" Data="M0,2 L9,2 L4.5,7 Z"/>
+                                <PathIcon Classes="rating-detail" Width="9" Height="9" Foreground="#D7C5E3" Data="M0,2 L9,2 L4.5,7 Z"/>
                             </StackPanel>
                         </Button>
-                        <TextBlock Text="{i18n:Translate Booru_RatingUnavailableShort}" Foreground="#BAAEC7"
+                        <TextBlock x:Name="RatingUnavailable" Foreground="#BAAEC7"
                                    IsVisible="{Binding !SupportsRatings}" VerticalAlignment="Center"
+                                   AutomationProperties.Name="{i18n:Translate Booru_RatingUnavailable}"
                                    ToolTip.Tip="{i18n:Translate Booru_RatingUnavailable}"/>
                     </StackPanel>
                     <Button x:Name="ExploreTab" Classes="gallery-action nav" Classes.current="{Binding !IsFavoritesView}"
                             AutomationProperties.Name="{i18n:Translate Library_Explore}" Click="OnExploreClick">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <PathIcon Width="15" Height="15" Data="M3,3 H10 V10 H3 Z M14,3 H21 V10 H14 Z M3,14 H10 V21 H3 Z M14,14 H21 V21 H14 Z"/>
-                            <TextBlock Classes="desktop-hint" Text="{i18n:Translate Library_Explore}"/>
+                        <StackPanel>
+                            <PathIcon Classes="nav-icon" Data="M3,3 H10 V10 H3 Z M14,3 H21 V10 H14 Z M3,14 H10 V21 H3 Z M14,14 H21 V21 H14 Z"/>
+                            <TextBlock Classes="desktop-hint nav-label" Text="{i18n:Translate Library_Explore}"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="FavoritesTab" Classes="gallery-action nav" Classes.current="{Binding IsFavoritesView}"
                             AutomationProperties.Name="{i18n:Translate Library_Favorites}" Click="OnFavoritesClick">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <PathIcon Width="15" Height="15" Data="M12,2 L15,8.4 L22,9.4 L17,14.3 L18.2,21.1 L12,17.8 L5.8,21.1 L7,14.3 L2,9.4 L9,8.4 Z"/>
-                            <TextBlock Classes="desktop-hint" Text="{i18n:Translate Library_Favorites}"/>
+                        <StackPanel>
+                            <PathIcon Classes="nav-icon" Data="M12,2 L15,8.4 L22,9.4 L17,14.3 L18.2,21.1 L12,17.8 L5.8,21.1 L7,14.3 L2,9.4 L9,8.4 Z"/>
+                            <TextBlock Classes="desktop-hint nav-label" Text="{i18n:Translate Library_Favorites}"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="BulkSelectButton" Classes="gallery-action icon-action"
@@ -301,7 +528,7 @@
                               AutomationProperties.Name="{i18n:Translate Booru_Select}" ToolTip.Tip="{i18n:Translate Booru_Select}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="boorus:BooruSite">
-                                <Grid ColumnDefinitions="20,*" ColumnSpacing="8" VerticalAlignment="Center">
+                                <Grid Classes="source-choice" ColumnDefinitions="20,*" VerticalAlignment="Center">
                                     <Grid Width="20" Height="20">
                                         <PathIcon Width="18" Height="18" Foreground="#D7C5E3"
                                                   IsVisible="{Binding Converter={StaticResource BooruIcon}, ConverterParameter=fallback}"
@@ -330,8 +557,35 @@
                             <TextBlock Classes="desktop-hint" Text="{i18n:Translate Booru_SettingsShort}"/>
                         </StackPanel>
                     </Button>
+                    <Button x:Name="MobileGalleryOptionsButton" Grid.Column="1" Classes="gallery-action phone-only"
+                            AutomationProperties.Name="{i18n:Translate Mobile_GalleryOptions}">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <PathIcon Width="16" Height="16" Data="{StaticResource MoreIcon}"/>
+                            <TextBlock Text="{i18n:Translate Mobile_Options}"/>
+                        </StackPanel>
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Classes="phone-menu-item" Header="{i18n:Translate Booru_Add}"
+                                          IsEnabled="{Binding !IsInitializingBoorus}" Click="OnAddBooru"/>
+                                <MenuItem Classes="phone-menu-item" Header="{i18n:Translate Booru_Settings}"
+                                          IsEnabled="{Binding CanConfigureBooru}" Click="OnManageBooru"/>
+                                <MenuItem x:Name="PhoneTagBlocksMenuItem" Classes="phone-menu-item" Header="{i18n:Translate TagBlocks_Title}"
+                                          IsEnabled="{Binding !IsInitializingBoorus}" Click="OnOpenTagBlocks"/>
+                                <MenuItem Classes="phone-menu-item" Header="{i18n:Translate SearchLibrary_Title}"
+                                          IsVisible="{Binding !IsFavoritesView}" IsEnabled="{Binding !IsInitializingBoorus}" Click="OnOpenSearchLibrary"/>
+                                <Separator/>
+                                <MenuItem x:Name="PhoneSelectMenuItem" Classes="phone-menu-item" Header="{i18n:Translate Bulk_Select}"
+                                          IsVisible="{Binding !IsBulkSelecting}" IsEnabled="{Binding !IsEmpty}" Click="OnToggleBulkSelection"/>
+                                <MenuItem Classes="phone-menu-item" Header="{i18n:Translate Bulk_Title}" Click="OnOpenPhoneBulkDownloads"/>
+                                <MenuItem Classes="phone-menu-item" Header="{i18n:Translate Library_ImportFavorites}"
+                                          IsVisible="{Binding IsFavoritesView}" IsEnabled="{Binding CanTransferFavorites}" Click="OnImportFavorites"/>
+                                <MenuItem Classes="phone-menu-item" Header="{i18n:Translate Library_ExportFavorites}"
+                                          IsVisible="{Binding IsFavoritesView}" IsEnabled="{Binding CanTransferFavorites}" Click="OnExportFavorites"/>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
                     <StackPanel x:Name="FavoriteTools" Grid.Column="3" Orientation="Horizontal" Spacing="8"
-                                IsVisible="{Binding IsFavoritesView}" IsEnabled="{Binding CanTransferFavorites}">
+                                IsEnabled="{Binding CanTransferFavorites}">
                         <Button x:Name="ImportFavoritesButton" Classes="gallery-action" Click="OnImportFavorites"
                                 Content="{i18n:Translate Library_ImportFavorites}"/>
                         <Button x:Name="ExportFavoritesButton" Classes="gallery-action" Click="OnExportFavorites"
@@ -379,7 +633,7 @@
                                 </ListBox.Styles>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="boorus:TagSuggestion">
-                                        <Button Focusable="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                        <Button Classes="tag-suggestion" Focusable="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                                 Background="Transparent" BorderThickness="0" Padding="10,6"
                                                 Click="OnTagSuggestionClick" AutomationProperties.Name="{Binding Name}">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -391,9 +645,14 @@
                                 </ListBox.ItemTemplate>
                             </ListBox>
                         </Popup>
-                        <Button Grid.Column="1" Classes="gallery-action primary"
-                                Content="{i18n:Translate Gallery_Search}" Click="OnSearchClick"
-                                FontWeight="SemiBold" Padding="17,4"/>
+                        <Button Grid.Column="1" x:Name="SearchSubmitButton" Classes="gallery-action primary"
+                                Click="OnSearchClick" FontWeight="SemiBold"
+                                AutomationProperties.Name="{i18n:Translate Gallery_Search}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{i18n:Translate Gallery_Search}"/>
+                                <PathIcon Width="20" Height="20" Data="F0 M10,2 A8,8 0 1 0 10,18 A8,8 0 1 0 10,2 Z M10,4 A6,6 0 1 1 10,16 A6,6 0 1 1 10,4 Z M15.3,14 L22,20.7 L20.7,22 L14,15.3 Z"/>
+                            </StackPanel>
+                        </Button>
                         <Button Grid.Column="2" x:Name="OpenSearchLibraryButton" Classes="gallery-action"
                                 ToolTip.Tip="{i18n:Translate SearchLibrary_Title}"
                                 AutomationProperties.Name="{i18n:Translate SearchLibrary_Title}" Click="OnOpenSearchLibrary">
@@ -407,28 +666,39 @@
                      MinHeight="0" Height="3" Foreground="#DFACF8" Background="Transparent"/>
 
         <Border x:Name="BulkSelectionBar" Grid.Row="2" Classes="gallery-chrome"
-                IsVisible="{Binding IsBulkSelecting}" Background="#24202E" BorderBrush="#44384F"
+                Background="#24202E" BorderBrush="#44384F"
                 BorderThickness="0,0,0,1" Padding="12,5">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                 <Button x:Name="ClearBulkSelectionButton" Classes="gallery-action icon-action"
                         Click="OnToggleBulkSelection" ToolTip.Tip="{i18n:Translate Bulk_EndSelection}"
                         AutomationProperties.Name="{i18n:Translate Bulk_EndSelection}">
-                    <PathIcon Width="17" Height="17" Data="{StaticResource CloseIcon}"/>
+                    <StackPanel Classes="phone-action-content">
+                        <PathIcon Width="16" Height="16" Data="{StaticResource CloseIcon}"/>
+                        <TextBlock Classes="phone-only" Text="{i18n:Translate Mobile_Cancel}"/>
+                    </StackPanel>
                 </Button>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"
-                            AutomationProperties.LiveSetting="Polite">
-                    <TextBlock Text="{i18n:Translate Bulk_SelectionCount}" Foreground="#DDD2E5"/>
+                <StackPanel x:Name="BulkSelectedCount" Grid.Column="1" Orientation="Horizontal" Spacing="7"
+                            VerticalAlignment="Center" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite">
+                    <TextBlock Classes="bulk-selection-caption" Text="{i18n:Translate Bulk_SelectionCount}" Foreground="#DDD2E5"/>
                     <TextBlock Text="{Binding BulkSelectedCount}" FontWeight="SemiBold" Foreground="#F7DEFF"/>
+                    <TextBlock Classes="phone-only" Text="{i18n:Translate Mobile_Selected}" Foreground="#DDD2E5"
+                               FontSize="11" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <Button Grid.Column="2" x:Name="SelectAllLoadedButton" Classes="gallery-action icon-action"
                         Click="OnSelectAllBulkPosts" ToolTip.Tip="{i18n:Translate Bulk_SelectLoaded}"
                         AutomationProperties.Name="{i18n:Translate Bulk_SelectLoaded}">
-                    <PathIcon Width="18" Height="18" Data="{StaticResource SelectAllIcon}"/>
+                    <StackPanel Classes="phone-action-content">
+                        <PathIcon Width="18" Height="18" Data="{StaticResource SelectAllIcon}"/>
+                        <TextBlock Classes="phone-only" Text="{i18n:Translate Mobile_SelectAll}"/>
+                    </StackPanel>
                 </Button>
                 <Button Grid.Column="3" x:Name="BulkSaveSelectedButton" Classes="gallery-action icon-action primary"
                         IsEnabled="{Binding HasBulkSelection}" ToolTip.Tip="{i18n:Translate Bulk_DownloadSelected}"
                         AutomationProperties.Name="{i18n:Translate Bulk_DownloadSelected}">
-                    <PathIcon Width="18" Height="18" Data="{StaticResource DownloadIcon}"/>
+                    <StackPanel Classes="phone-action-content">
+                        <PathIcon Width="18" Height="18" Data="{StaticResource DownloadIcon}"/>
+                        <TextBlock Classes="phone-only" Text="{i18n:Translate Library_Download}"/>
+                    </StackPanel>
                     <Button.Flyout>
                         <Flyout Placement="BottomEdgeAlignedRight">
                             <StackPanel Spacing="10" MaxWidth="240">
@@ -444,7 +714,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="12,10">
+        <Grid x:Name="GalleryShelf" Grid.Row="3" ColumnDefinitions="*,Auto">
             <ScrollViewer x:Name="GalleryScroll" HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto" ScrollChanged="OnGalleryScroll"
                           SizeChanged="OnGallerySizeChanged" AutomationProperties.Name="{i18n:Translate Gallery_Results}">
@@ -501,28 +771,77 @@
                             Classes="gallery-action primary" Content="{i18n:Translate Booru_Connect}" Click="OnManageBooru"/>
                 </Panel>
             </StackPanel>
+        </Grid>
 
-            <Border x:Name="PostPreview" Grid.Column="1" Width="330" Margin="12,4,4,4"
+        <Border Grid.Row="4" Background="#1D1D29" BorderBrush="#3A3747" BorderThickness="0,1,0,0">
+            <StackPanel>
+                <Grid x:Name="GalleryStatusBar" Classes="gallery-chrome" Classes.loading="{Binding ShowGalleryProgress}"
+                      Classes.paused="{Binding PageScanPaused}" Classes.failed="{Binding LoadFailed}"
+                      Classes.credentials="{Binding RequiresCredentials}" Classes.populated="{Binding !IsEmpty}"
+                      ColumnDefinitions="*,Auto" ColumnSpacing="14" MinHeight="36" Margin="16,0">
+                    <TextBlock x:Name="GalleryStatus" Text="{Binding Status}" VerticalAlignment="Center"
+                               IsVisible="{Binding !IsEmpty}" TextWrapping="Wrap"
+                               Foreground="#DED8E5" AutomationProperties.LiveSetting="Polite"/>
+                    <StackPanel Grid.Column="1" IsVisible="{Binding CanShowMore}" IsEnabled="{Binding !IsLoading}">
+                        <Button Classes="gallery-action" VerticalAlignment="Center" IsVisible="{Binding PageScanPaused}"
+                                Click="OnMoreClick" Content="{i18n:Translate Gallery_ContinueSearch}"/>
+                        <Button Classes="gallery-action" VerticalAlignment="Center" IsVisible="{Binding LoadFailed}"
+                                Click="OnMoreClick" Content="{i18n:Translate Gallery_Retry}"/>
+                    </StackPanel>
+                    <Panel Grid.Column="1" IsVisible="{Binding !IsEmpty}">
+                        <Button x:Name="ConnectAfterLoadButton" IsVisible="{Binding RequiresCredentials}" VerticalAlignment="Center"
+                                Classes="gallery-action primary" Content="{i18n:Translate Booru_Connect}" Click="OnManageBooru"/>
+                    </Panel>
+                </Grid>
+                <Border IsVisible="{Binding HasActionMessage}" Background="#2B2537"
+                        BorderBrush="#443A51" BorderThickness="0,1,0,0" Padding="16,5">
+                    <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" MinHeight="35">
+                        <Grid x:Name="ActionFeedback" ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="35">
+                            <TextBlock x:Name="DownloadActionMessage" Text="{Binding ActionMessage}" TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding ActionMessage}" VerticalAlignment="Center"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <ProgressBar x:Name="DownloadActionProgress" Grid.Column="1" VerticalAlignment="Center"
+                                         IsVisible="{Binding IsDownloading}" IsIndeterminate="{Binding DownloadIndeterminate}"
+                                         Value="{Binding DownloadProgress}" Foreground="#DFACF8"/>
+                        </Grid>
+                        <Button Grid.Column="1" Classes="gallery-action download-feedback-action" IsVisible="{Binding IsDownloading}"
+                                Click="OnCancelDownload" Content="{i18n:Translate Library_CancelDownload}"/>
+                        <Button Grid.Column="2" Classes="gallery-action download-feedback-action" IsVisible="{Binding CanShowDownloadFolder}"
+                                Click="OnShowDownloadFolder" Content="{i18n:Translate Library_ShowFolder}"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+        <Border x:Name="GalleryBottomNavigation" Grid.Row="5" Classes="gallery-chrome"
+                Background="#1D1D29" BorderBrush="#3A3747" BorderThickness="0,1,0,0" Padding="8,4,8,6">
+            <Grid x:Name="PhoneNavDestinations" ColumnDefinitions="*,*" ColumnSpacing="8"/>
+        </Border>
+    </Grid>
+            <Border x:Name="PostPreview" Focusable="True"
                     IsVisible="{Binding HasSelection}" Background="#20202C"
-                    BorderBrush="#403C50" BorderThickness="1" CornerRadius="12" Padding="13">
+                    BorderBrush="#403C50" BorderThickness="0" Padding="12">
                 <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
-                    <DockPanel>
+                    <DockPanel x:Name="PostPreviewHeader">
                         <Button x:Name="PostTagsButton" DockPanel.Dock="Right" Classes="gallery-action icon-action post-media-only"
                                 VerticalAlignment="Center" Margin="4,0,0,0" Click="OnOpenPostTags"
                                 AutomationProperties.Name="{i18n:Translate Gallery_PostTags}" ToolTip.Tip="{i18n:Translate Gallery_PostTags}">
-                            <PathIcon Width="17" Height="17" Foreground="#DBB5ED" Data="{StaticResource TagIcon}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Width="17" Height="17" Foreground="#DBB5ED" Data="{StaticResource TagIcon}"/>
+                                <TextBlock Classes="phone-only" Text="{i18n:Translate Gallery_PostTags}"/>
+                            </StackPanel>
                         </Button>
                         <Button x:Name="ApplyPostTagsButton" DockPanel.Dock="Right" Classes="gallery-action icon-action primary post-tags-only"
                                 VerticalAlignment="Center" Click="OnApplyPostTags"
                                 AutomationProperties.Name="{i18n:Translate Gallery_PostTagsApply}" ToolTip.Tip="{i18n:Translate Gallery_PostTagsApply}">
                             <PathIcon Width="18" Height="18" Data="{StaticResource CheckIcon}"/>
                         </Button>
-                        <Button DockPanel.Dock="Right" Classes="gallery-action icon-action post-media-only" VerticalAlignment="Center"
+                        <Button x:Name="PreviewCloseButton" DockPanel.Dock="Left" Classes="gallery-action icon-action post-media-only" VerticalAlignment="Center"
+                                Margin="0,0,8,0"
                                 AutomationProperties.Name="{i18n:Translate Gallery_Close}" ToolTip.Tip="{i18n:Translate Gallery_Close}"
                                 Command="{Binding ClosePreviewCommand}">
                             <PathIcon Width="16" Height="16" Data="{StaticResource CloseIcon}"/>
                         </Button>
-                        <StackPanel DockPanel.Dock="Right" Classes="post-media-only" Orientation="Horizontal"
+                        <StackPanel x:Name="DesktopPreviewNavigation" DockPanel.Dock="Right" Classes="post-media-only" Orientation="Horizontal"
                                     Spacing="4" Margin="0,0,8,0" VerticalAlignment="Center">
                             <Button x:Name="PreviousPostButton" Classes="gallery-action icon-action" Click="OnPreviousPost"
                                     IsEnabled="{Binding HasPreviousPost}"
@@ -536,7 +855,7 @@
                             </Button>
                         </StackPanel>
                         <Grid>
-                            <StackPanel Classes="post-media-only" VerticalAlignment="Center" Spacing="2">
+                            <StackPanel Classes="post-media-only preview-details" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="{Binding MediaDetails}" Foreground="#C3BACF" FontSize="12"
                                            IsVisible="{Binding HasMediaDetails}" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock Text="{Binding SelectedSourceName}" IsVisible="{Binding IsFavoritesView}"
@@ -551,63 +870,132 @@
                         <Border.GestureRecognizers>
                             <gestures:SwipeGestureRecognizer CanHorizontallySwipe="True" Threshold="18"/>
                         </Border.GestureRecognizers>
-                        <controls:RemoteImage Request="{Binding SelectedPreview}" DecodeSize="960"/>
+                        <Grid>
+                            <controls:RemoteImage x:Name="PreviewPoster" Request="{Binding SelectedPreview}" DecodeSize="1920"/>
+                            <ContentControl x:Name="PreviewVideoSurface" IsVisible="False"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                        </Grid>
                     </Border>
-                    <Grid Grid.Row="2" Classes="post-media-only" RowDefinitions="Auto,Auto" RowSpacing="4">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
+                    <Grid Grid.Row="2" Classes="post-media-only" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                        <StackPanel x:Name="PreviewVideoStatus" IsVisible="False" Spacing="5"
+                                    AutomationProperties.LiveSetting="Polite">
+                            <ProgressBar x:Name="PreviewVideoProgress" Height="3" IsIndeterminate="True" Foreground="#DFACF8"/>
+                            <TextBlock x:Name="PreviewVideoStatusText" Text="{i18n:Translate Player_VideoLoading}"
+                                       TextWrapping="Wrap" Foreground="#D7C5E3"/>
+                        </StackPanel>
+                        <Grid x:Name="PreviewVideoControls" Grid.Row="1" IsVisible="{Binding CanPlayVideo}"
+                              RowDefinitions="Auto,Auto" RowSpacing="4">
+                            <Grid x:Name="PreviewVideoTimeline" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <Slider x:Name="PreviewVideoSeek" Minimum="0" Maximum="1" IsEnabled="False"
+                                        AutomationProperties.Name="{i18n:Translate Player_Position}"/>
+                                <TextBlock x:Name="PreviewVideoTime" Grid.Column="1" Text="00:00 / 00:00"
+                                           VerticalAlignment="Center" Foreground="#C3BACF" FontSize="12"/>
+                            </Grid>
+                            <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+                                <Button x:Name="PreviewPlayButton" Classes="gallery-action" Click="OnPlayVideo"
+                                        Content="{i18n:Translate Player_Pause}" Padding="12,6"/>
+                                <Button x:Name="PreviewMuteButton" Grid.Column="1" Classes="gallery-action icon-action audio-muted"
+                                        Click="OnToggleVideoMute" AutomationProperties.Name="{i18n:Translate Player_Unmute}">
+                                    <Panel Width="20" Height="20">
+                                        <PathIcon Classes="sound-on" Width="20" Height="20" Data="{StaticResource SpeakerIcon}"/>
+                                        <PathIcon Classes="sound-off" Width="20" Height="20" Data="{StaticResource SpeakerMutedIcon}"/>
+                                    </Panel>
+                                </Button>
+                                <Slider x:Name="PreviewVolumeSlider" Grid.Column="2" Minimum="0" Maximum="100" Value="100"
+                                        IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="5" LargeChange="10"
+                                        IsEnabled="False" AutomationProperties.Name="{i18n:Translate Player_Volume}"
+                                        ToolTip.Tip="{i18n:Translate Player_Volume}"/>
+                            </Grid>
+                        </Grid>
+                        <Grid x:Name="PhonePreviewActions" Grid.Row="2" Classes="phone-only"
+                              ColumnDefinitions="48,*,*,48" ColumnSpacing="8"/>
+                        <UniformGrid x:Name="PreviewActions" Grid.Row="2" Rows="1">
                             <Button x:Name="DownloadButton" Classes="gallery-action icon-action primary" Click="OnDownloadClick"
-                                    IsEnabled="{Binding !IsDownloading}" AutomationProperties.Name="{i18n:Translate Library_Download}">
-                                <PathIcon Width="18" Height="18" Data="{StaticResource DownloadIcon}"/>
+                                    Margin="0,0,6,0" IsEnabled="{Binding !IsDownloading}" AutomationProperties.Name="{i18n:Translate Library_Download}">
+                                <StackPanel Classes="phone-action-content">
+                                    <PathIcon Width="18" Height="18" Data="{StaticResource DownloadIcon}"/>
+                                    <TextBlock Classes="phone-only" Text="{i18n:Translate Library_Download}"/>
+                                </StackPanel>
                             </Button>
                             <Button x:Name="FavoriteButton" Classes="gallery-action icon-action" Click="OnFavoriteClick"
-                                    IsEnabled="{Binding CanToggleFavorite}" AutomationProperties.Name="{Binding FavoriteAction}">
-                                <Grid Width="18" Height="18">
-                                    <PathIcon IsVisible="{Binding !IsSelectedFavorite}" Data="{StaticResource FavoriteIcon}"/>
-                                    <PathIcon IsVisible="{Binding IsSelectedFavorite}" Foreground="#F3CE83" Data="{StaticResource FavoriteFilledIcon}"/>
-                                </Grid>
-                            </Button>
-                            <Button Classes="gallery-action icon-action" IsVisible="{Binding CanPlayVideo}" Click="OnPlayVideo"
-                                    AutomationProperties.Name="{i18n:Translate Gallery_PlayVideo}" ToolTip.Tip="{i18n:Translate Gallery_PlayVideo}">
-                                <PathIcon Width="16" Height="16" Data="{StaticResource PlayIcon}"/>
+                                    Margin="0,0,6,0" IsEnabled="{Binding CanToggleFavorite}" AutomationProperties.Name="{Binding FavoriteAction}">
+                                <StackPanel Classes="phone-action-content">
+                                    <Grid Width="18" Height="18">
+                                        <PathIcon IsVisible="{Binding !IsSelectedFavorite}" Data="{StaticResource FavoriteIcon}"/>
+                                        <PathIcon IsVisible="{Binding IsSelectedFavorite}" Foreground="#F3CE83" Data="{StaticResource FavoriteFilledIcon}"/>
+                                    </Grid>
+                                    <Panel Classes="phone-only">
+                                        <TextBlock Text="{i18n:Translate Library_AddFavorite}" IsVisible="{Binding !IsSelectedFavorite}"/>
+                                        <TextBlock Text="{i18n:Translate Mobile_Favorited}" IsVisible="{Binding IsSelectedFavorite}"/>
+                                    </Panel>
+                                </StackPanel>
                             </Button>
                             <Button Classes="gallery-action icon-action" IsVisible="{Binding CanOpenImage}" Click="OnOpenImage"
+                                    Margin="0,0,6,0"
                                     AutomationProperties.Name="{i18n:Translate Gallery_OpenImage}" ToolTip.Tip="{i18n:Translate Gallery_OpenImage}">
                                 <PathIcon Width="17" Height="17" Data="{StaticResource EnlargeIcon}"/>
                             </Button>
                             <Button Classes="gallery-action icon-action" Click="OnOpenPost"
+                                    Margin="0,0,6,0"
                                     AutomationProperties.Name="{i18n:Translate Gallery_OpenPost}" ToolTip.Tip="{i18n:Translate Gallery_OpenPost}">
                                 <PathIcon Width="17" Height="17" Data="{StaticResource ExternalIcon}"/>
                             </Button>
-                            <Button x:Name="PreviewOptionsButton" Classes="gallery-action icon-action"
-                                    AutomationProperties.Name="{i18n:Translate Library_DownloadOptions}" ToolTip.Tip="{i18n:Translate Library_DownloadOptions}">
-                                <PathIcon Width="18" Height="18" Data="{StaticResource MoreIcon}"/>
+                            <Button x:Name="PreviewOptionsButton" Classes="gallery-action icon-action post-media-only"
+                                    AutomationProperties.Name="{i18n:Translate Mobile_MoreOptions}" ToolTip.Tip="{i18n:Translate Mobile_MoreOptions}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Width="18" Height="18" Data="{StaticResource MoreIcon}"/>
+                                    <TextBlock Classes="phone-only" Text="{i18n:Translate Mobile_More}"/>
+                                </StackPanel>
                                 <Button.Flyout>
                                     <Flyout Placement="TopEdgeAlignedRight">
                                         <StackPanel Spacing="8" MinWidth="190">
-                                            <Button Classes="gallery-action" MinHeight="44" HorizontalAlignment="Stretch" Click="OnPreviewSaveAs"
+                                            <StackPanel x:Name="PreviewPhoneOnlyOptions" Spacing="8" IsVisible="False">
+                                                <TextBlock Text="{Binding MediaDetails}" IsVisible="{Binding HasMediaDetails}" Foreground="#C3BACF"/>
+                                                <TextBlock Text="{Binding SelectedSourceName}" IsVisible="{Binding IsFavoritesView}" Foreground="#D8B1EB"/>
+                                                <Button Classes="gallery-action viewer-option" HorizontalAlignment="Stretch"
+                                                        Click="OnPhoneOpenImage" IsVisible="{Binding CanOpenImage}"
+                                                        Content="{i18n:Translate Mobile_OpenOriginal}"/>
+                                                <Button Classes="gallery-action viewer-option" HorizontalAlignment="Stretch"
+                                                        Click="OnPhoneOpenPost" Content="{i18n:Translate Gallery_OpenPost}"/>
+                                                <Separator/>
+                                            </StackPanel>
+                                            <Button Classes="gallery-action viewer-option" HorizontalAlignment="Stretch" Click="OnPreviewSaveAs"
                                                     IsEnabled="{Binding !IsDownloading}" Content="{i18n:Translate Library_SaveAs}"/>
-                                            <Button Classes="gallery-action" MinHeight="44" HorizontalAlignment="Stretch" Click="OnPreviewChooseFolder"
+                                            <Button Classes="gallery-action viewer-option" HorizontalAlignment="Stretch" Click="OnPreviewChooseFolder"
                                                     IsEnabled="{Binding !IsDownloading}" Content="{i18n:Translate Library_ChooseFolder}"/>
                                             <TextBlock Text="{Binding DownloadFolderName}" TextWrapping="Wrap" MaxWidth="218"
                                                        Foreground="#D7C5E3" IsVisible="{Binding DownloadFolderName, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                                            <ToggleSwitch x:Name="PreviewStartMuted" Content="{i18n:Translate Player_StartMuted}"
+                                                          IsChecked="{Binding StartVideosMuted, Mode=TwoWay}"/>
                                         </StackPanel>
                                     </Flyout>
                                 </Button.Flyout>
                             </Button>
-                        </StackPanel>
-                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center"
+                        </UniformGrid>
+                        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center"
                                     IsVisible="{Binding HasMultipleMedia}">
                             <Button Classes="gallery-action icon-action" Command="{Binding PreviousMediaCommand}"
-                                    IsEnabled="{Binding HasPreviousMedia}" AutomationProperties.Name="{i18n:Translate Gallery_Previous}"
+                                    IsEnabled="{Binding HasPreviousMedia}" AutomationProperties.Name="{i18n:Translate Mobile_PreviousMedia}"
                                     ToolTip.Tip="{i18n:Translate Gallery_Previous}">
                                 <PathIcon Width="13" Height="13" Data="{StaticResource PreviousIcon}"/>
                             </Button>
-                            <TextBlock Text="{Binding MediaPosition}" Foreground="#D7C5E3" VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                <TextBlock Classes="phone-only" Text="{i18n:Translate Mobile_Media}" Foreground="#D7C5E3"/>
+                                <TextBlock Text="{Binding MediaPosition}" Foreground="#D7C5E3"/>
+                            </StackPanel>
                             <Button Classes="gallery-action icon-action" Command="{Binding NextMediaCommand}"
-                                    IsEnabled="{Binding HasNextMedia}" AutomationProperties.Name="{i18n:Translate Gallery_Next}"
+                                    IsEnabled="{Binding HasNextMedia}" AutomationProperties.Name="{i18n:Translate Mobile_NextMedia}"
                                     ToolTip.Tip="{i18n:Translate Gallery_Next}">
                                 <PathIcon Width="13" Height="13" Data="{StaticResource NextIcon}"/>
                             </Button>
+                        </StackPanel>
+                        <StackPanel Grid.Row="4" Spacing="5" IsVisible="{Binding HasActionMessage}">
+                            <TextBlock Text="{Binding ActionMessage}" TextWrapping="Wrap" Foreground="#E9D5F5"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <ProgressBar Height="3" IsVisible="{Binding IsDownloading}" IsIndeterminate="{Binding DownloadIndeterminate}"
+                                         Value="{Binding DownloadProgress}" Foreground="#DFACF8"/>
+                            <Button x:Name="PreviewCancelDownloadButton" Classes="gallery-action" IsVisible="{Binding IsDownloading}" HorizontalAlignment="Right"
+                                    Click="OnCancelDownload" Content="{i18n:Translate Library_CancelDownload}"/>
                         </StackPanel>
                     </Grid>
                     <Border x:Name="PostTagPanel" Grid.Row="1" Grid.RowSpan="2" Classes="post-tags-only"
@@ -677,41 +1065,6 @@
                     </Border>
                 </Grid>
             </Border>
-        </Grid>
-
-        <Border Grid.Row="4" Background="#1D1D29" BorderBrush="#3A3747" BorderThickness="0,1,0,0">
-            <StackPanel>
-                <Grid Classes="gallery-chrome" ColumnDefinitions="*,Auto" ColumnSpacing="14" MinHeight="36" Margin="16,0">
-                    <TextBlock x:Name="GalleryStatus" Text="{Binding Status}" VerticalAlignment="Center"
-                               IsVisible="{Binding !IsEmpty}" TextWrapping="Wrap"
-                               Foreground="#DED8E5" AutomationProperties.LiveSetting="Polite"/>
-                    <StackPanel Grid.Column="1" IsVisible="{Binding CanShowMore}" IsEnabled="{Binding !IsLoading}">
-                        <Button Classes="gallery-action" VerticalAlignment="Center" IsVisible="{Binding PageScanPaused}"
-                                Click="OnMoreClick" Content="{i18n:Translate Gallery_ContinueSearch}"/>
-                        <Button Classes="gallery-action" VerticalAlignment="Center" IsVisible="{Binding LoadFailed}"
-                                Click="OnMoreClick" Content="{i18n:Translate Gallery_Retry}"/>
-                    </StackPanel>
-                </Grid>
-                <Border IsVisible="{Binding HasActionMessage}" Background="#2B2537"
-                        BorderBrush="#443A51" BorderThickness="0,1,0,0" Padding="16,5">
-                    <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" MinHeight="35">
-                        <Grid x:Name="ActionFeedback" ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="35">
-                            <TextBlock x:Name="DownloadActionMessage" Text="{Binding ActionMessage}" TextTrimming="CharacterEllipsis"
-                                       ToolTip.Tip="{Binding ActionMessage}" VerticalAlignment="Center"
-                                       AutomationProperties.LiveSetting="Polite"/>
-                            <ProgressBar x:Name="DownloadActionProgress" Grid.Column="1" VerticalAlignment="Center"
-                                         IsVisible="{Binding IsDownloading}" IsIndeterminate="{Binding DownloadIndeterminate}"
-                                         Value="{Binding DownloadProgress}" Foreground="#DFACF8"/>
-                        </Grid>
-                        <Button Grid.Column="1" Classes="gallery-action download-feedback-action" IsVisible="{Binding IsDownloading}"
-                                Click="OnCancelDownload" Content="{i18n:Translate Library_CancelDownload}"/>
-                        <Button Grid.Column="2" Classes="gallery-action download-feedback-action" IsVisible="{Binding CanShowDownloadFolder}"
-                                Click="OnShowDownloadFolder" Content="{i18n:Translate Library_ShowFolder}"/>
-                    </Grid>
-                </Border>
-            </StackPanel>
-        </Border>
-    </Grid>
         <Grid x:Name="TagBlocksOverlay" IsVisible="False" Background="#C015151C">
             <Border x:Name="TagBlocksPanel" Focusable="True" MaxWidth="510" Margin="12" Padding="18"
                     Background="#20202C" BorderBrush="#514560" BorderThickness="1" CornerRadius="12"

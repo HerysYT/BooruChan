@@ -36,7 +36,7 @@ public class AppSmokeTests
         window.GetVisualDescendants().OfType<WelcomeView>().ShouldBeEmpty();
         var gallery = window.GetVisualDescendants().OfType<MainView>().Single();
         var selector = gallery.FindControl<ComboBox>("BooruSelector").ShouldNotBeNull();
-        selector.Items.Count.ShouldBe(3);
+        selector.Items.Cast<BooruSite>().ShouldBe([BooruSite.Safebooru, BooruSite.Gelbooru]);
         selector.SelectedItem.ShouldBe(BooruSite.Safebooru);
         gallery.FindControl<Button>("AddBooruButton")!.IsVisible.ShouldBeTrue();
         window.Title.ShouldBe("Booruちゃん");

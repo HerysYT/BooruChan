@@ -119,6 +119,20 @@
   <data name="Booru_RatingUnavailableShort" xml:space="preserve"><value>No disponible</value></data>
   <data name="Booru_RatingUnavailable" xml:space="preserve"><value>Este booru no indica la clasificación de las publicaciones.</value></data>
   <data name="Gallery_Results" xml:space="preserve"><value>Resultados de búsqueda</value></data>
+  <data name="Booru_RatingUnavailableCompact" xml:space="preserve"><value>Sin filtro</value></data>
+  <data name="Mobile_Options" xml:space="preserve"><value>Opciones</value></data>
+  <data name="Mobile_GalleryOptions" xml:space="preserve"><value>Opciones de galería</value></data>
+  <data name="Mobile_Filters" xml:space="preserve"><value>Filtros</value></data>
+  <data name="Mobile_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Mobile_Selected" xml:space="preserve"><value>Seleccionados</value></data>
+  <data name="Mobile_SelectAll" xml:space="preserve"><value>Todos</value></data>
+  <data name="Mobile_Favorited" xml:space="preserve"><value>Favorito</value></data>
+  <data name="Mobile_MoreOptions" xml:space="preserve"><value>Más opciones</value></data>
+  <data name="Mobile_More" xml:space="preserve"><value>Más</value></data>
+  <data name="Mobile_OpenOriginal" xml:space="preserve"><value>Abrir original</value></data>
+  <data name="Mobile_Media" xml:space="preserve"><value>Archivo</value></data>
+  <data name="Mobile_PreviousMedia" xml:space="preserve"><value>Archivo anterior de esta publicación</value></data>
+  <data name="Mobile_NextMedia" xml:space="preserve"><value>Archivo siguiente de esta publicación</value></data>
   <data name="Gallery_LoadingPosts" xml:space="preserve"><value>Cargando publicaciones…</value></data>
   <data name="Gallery_LoadingImage" xml:space="preserve"><value>Cargando imagen…</value></data>
   <data name="Gallery_ImageUnavailable" xml:space="preserve"><value>Imagen no disponible</value></data>
@@ -182,6 +196,10 @@
   <data name="Player_Play" xml:space="preserve"><value>Reproducir</value></data>
   <data name="Player_Mute" xml:space="preserve"><value>Silenciar</value></data>
   <data name="Player_Unmute" xml:space="preserve"><value>Activar audio</value></data>
+  <data name="Player_Volume" xml:space="preserve"><value>Volumen del vídeo</value></data>
+  <data name="Player_StartMuted" xml:space="preserve"><value>Iniciar vídeos sin sonido</value></data>
+  <data name="Player_PreferenceWriteFailed" xml:space="preserve"><value>No se pudo guardar la preferencia de vídeo.</value></data>
+  <data name="Player_OpenInBrowser" xml:space="preserve"><value>Reproducir en el navegador</value></data>
   <data name="Player_Position" xml:space="preserve"><value>Posición del vídeo</value></data>
   <data name="Player_VideoLoading" xml:space="preserve"><value>Cargando vídeo…</value></data>
   <data name="Player_VideoPaused" xml:space="preserve"><value>En pausa</value></data>
@@ -311,4 +329,5 @@
   <data name="DownloadHistory_Failed" xml:space="preserve"><value>Fallida</value></data>
   <data name="DownloadHistory_Canceled" xml:space="preserve"><value>Cancelada</value></data>
   <data name="DownloadHistory_Summary" xml:space="preserve"><value>{0} guardados · {1} omitidos · {2} fallidos</value></data>
+  <data name="Booru_NozomiContentNotice" xml:space="preserve"><value>Nozomi puede mostrar contenido para adultos. Este sitio carece de filtro por clasificación.</value></data>
 </root>

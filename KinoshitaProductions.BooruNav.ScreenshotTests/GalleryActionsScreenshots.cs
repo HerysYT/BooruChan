@@ -3,7 +3,10 @@ using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -80,6 +83,99 @@ public class GalleryActionsScreenshots(ITestOutputHelper output)
             }
         }
         finally { text.SetLanguage(previousLanguage); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(320, false)]
+    [InlineData(360, false)]
+    [InlineData(320, true)]
+    [InlineData(360, true)]
+    public async Task Phone_gallery_and_fullscreen_media_have_readable_controls(int width, bool preview)
+    {
+        var text = LocalizationService.Instance;
+        var previousLanguage = text.CurrentLanguage;
+        text.SetLanguage(CultureInfo.GetCultureInfo("pt-BR"));
+        using var fixture = new DemoGallery();
+        var model = fixture.CreateModel();
+        await model.SearchAsync();
+        var view = new MainView { DataContext = model };
+        view.Classes.Add("mobile");
+        var window = new Window { Width = width, Height = 760, Content = view };
+        window.Show();
+        try
+        {
+            if (preview)
+                model.ShowPreview(model.Rows[0].Tiles[0].Post);
+            Dispatcher.UIThread.RunJobs();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            deadline.CancelAfter(TimeSpan.FromSeconds(5));
+            while (view.GetVisualDescendants().OfType<RemoteImage>().Where(image => image.IsEffectivelyVisible)
+                .Any(image => image.Children.OfType<Image>().Single().Source is null))
+                await Task.Delay(20, deadline.Token);
+            var shot = Screenshot.OfWindow(window,
+                $"gallery-actions/Phone{width}.{(preview ? "Viewer" : "Gallery")}", ThemeVariant.Dark);
+            using (shot.Frame)
+                shot.Frame.PixelSize.Width.ShouldBe(width);
+            output.WriteLine($"wrote {shot.Path}");
+        }
+        finally
+        {
+            window.Close();
+            text.SetLanguage(previousLanguage);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(320, false)]
+    [InlineData(360, false)]
+    [InlineData(320, true)]
+    [InlineData(360, true)]
+    public async Task Phone_options_and_bottom_selection_actions_are_readable(int width, bool selection)
+    {
+        var text = LocalizationService.Instance;
+        var previousLanguage = text.CurrentLanguage;
+        text.SetLanguage(CultureInfo.GetCultureInfo("pt-BR"));
+        using var fixture = new DemoGallery();
+        var model = fixture.CreateModel();
+        await model.SearchAsync();
+        var view = new MainView { DataContext = model };
+        view.Classes.Add("mobile");
+        var window = new Window { Width = width, Height = 760, Content = view };
+        window.Show();
+        try
+        {
+            if (selection)
+            {
+                model.ToggleBulkSelection();
+                foreach (var tile in model.Rows.SelectMany(row => row.Tiles).Take(3))
+                    model.ToggleBulkPost(tile);
+            }
+            else
+            {
+                var options = view.FindControl<Button>("MobileGalleryOptionsButton").ShouldNotBeNull();
+                var center = options.TranslatePoint(new Point(options.Bounds.Width / 2, options.Bounds.Height / 2), window)
+                    .ShouldNotBeNull();
+                window.MouseDown(center, MouseButton.Left);
+                window.MouseUp(center, MouseButton.Left);
+            }
+            Dispatcher.UIThread.RunJobs();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            deadline.CancelAfter(TimeSpan.FromSeconds(5));
+            while (view.GetVisualDescendants().OfType<RemoteImage>().Where(image => image.IsEffectivelyVisible)
+                .Any(image => image.Children.OfType<Image>().Single().Source is null))
+                await Task.Delay(20, deadline.Token);
+            var shot = Screenshot.OfWindow(window,
+                $"gallery-actions/Phone{width}.{(selection ? "Selection" : "Options")}", ThemeVariant.Dark);
+            using (shot.Frame)
+                shot.Frame.PixelSize.Width.ShouldBe(width);
+            output.WriteLine($"wrote {shot.Path}");
+        }
+        finally
+        {
+            view.FindControl<Button>("MobileGalleryOptionsButton")?.Flyout?.Hide();
+            window.Close();
+            text.SetLanguage(previousLanguage);
+        }
     }
 
     private sealed class DemoGallery : IDisposable

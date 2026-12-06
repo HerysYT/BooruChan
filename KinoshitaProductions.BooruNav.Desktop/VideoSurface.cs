@@ -1,38 +1,42 @@
 using System;
+using System.Diagnostics;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform;
-using LibVLCSharp.Shared;
 
 namespace KinoshitaProductions.BooruNav.Desktop;
 
-internal sealed class VideoSurface : NativeControlHost
+internal sealed class VideoSurface(Action<IntPtr> attach, Func<Task> release) : NativeControlHost
 {
-    private MediaPlayer? _player;
-    private IntPtr _handle;
-
-    public void AttachPlayer(MediaPlayer? player)
-    {
-        if (_player != null)
-            _player.Hwnd = IntPtr.Zero;
-        _player = player;
-        if (_player != null)
-            _player.Hwnd = _handle;
-    }
-
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
     {
         var handle = base.CreateNativeControlCore(parent);
-        _handle = handle.Handle;
-        if (_player != null)
-            _player.Hwnd = _handle;
+        attach(handle.Handle);
         return handle;
     }
 
     protected override void DestroyNativeControlCore(IPlatformHandle control)
     {
-        _handle = IntPtr.Zero;
-        if (_player != null)
-            _player.Hwnd = IntPtr.Zero;
-        base.DestroyNativeControlCore(control);
+        var released = release();
+        if (released.IsCompletedSuccessfully)
+        {
+            base.DestroyNativeControlCore(control);
+            return;
+        }
+
+        // Avalonia has already detached the HWND to its offscreen parent.
+        // Delay destruction while Stop joins the decoder threads on a worker.
+        DestroyWhenReleasedAsync(control, released);
     }
+
+    private async void DestroyWhenReleasedAsync(IPlatformHandle control, Task released)
+    {
+        try { await released; }
+        catch (Exception error)
+        {
+            Trace.TraceWarning("Unable to release video surface: {0}", error.GetType().Name);
+        }
+        finally { base.DestroyNativeControlCore(control); }
+    }
+
 }

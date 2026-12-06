@@ -34,7 +34,7 @@ public partial class MainViewModel : ViewModelBase
 
     public MainViewModel(NozomiClient client, ILocalizationService text, FavoriteStore? favorites = null,
         RemoteBooruClient? remote = null, BooruCatalogStore? catalog = null, TagBlockStore? tagBlocks = null,
-        SearchLibraryStore? searchLibrary = null)
+        SearchLibraryStore? searchLibrary = null, VideoPreferencesStore? videoPreferences = null)
     {
         _client = client;
         _text = text;
@@ -43,6 +43,7 @@ public partial class MainViewModel : ViewModelBase
         _catalog = catalog;
         _tagBlockStore = tagBlocks;
         _searchLibraryStore = searchLibrary;
+        _videoPreferences = videoPreferences;
         _activeSite = remote is null ? BooruSite.Nozomi : BooruSite.Safebooru;
         _status = _searchStatus = _text.Get("Gallery_Ready");
     }

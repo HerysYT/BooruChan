@@ -24,6 +24,11 @@ public partial class MainView
     {
         if (Gallery is not { IsInitializingBoorus: false } model)
             return;
+        if (Classes.Contains("phone"))
+        {
+            MobileGalleryOptionsButton.Flyout?.Hide();
+            MobileGalleryOptionsButton.Focus();
+        }
         try
         {
             await model.InitializeTagBlocksAsync();
@@ -213,7 +218,7 @@ public partial class MainView
         GallerySurface.IsEnabled = true;
         _tagBlocksSite = null;
         if (_focusBeforeTagBlocks?.Focus() != true)
-            OpenTagBlocksButton.Focus();
+            (Classes.Contains("phone") ? MobileGalleryOptionsButton : OpenTagBlocksButton).Focus();
         _focusBeforeTagBlocks = null;
     }
 }

@@ -24,12 +24,18 @@ public partial class MainView
     {
         if (Gallery is not { } model || _searchLibrarySite is not null || _openingSearchLibrary)
             return;
+        if (Classes.Contains("phone"))
+        {
+            MobileGalleryOptionsButton.Flyout?.Hide();
+            MobileGalleryOptionsButton.Focus();
+        }
         _openingSearchLibrary = true;
         DismissTagSuggestions();
         try
         {
             await model.InitializeSearchLibraryAsync();
-            if (Gallery != model || !OpenSearchLibraryButton.IsEffectivelyEnabled || !OpenSearchLibraryButton.IsEffectivelyVisible)
+            var launcher = Classes.Contains("phone") ? MobileGalleryOptionsButton : OpenSearchLibraryButton;
+            if (Gallery != model || !launcher.IsEffectivelyEnabled || !launcher.IsEffectivelyVisible)
                 return;
             _searchLibrarySite = model.ActiveSite;
             _focusBeforeSearchLibrary = TopLevel.GetTopLevel(this)?.FocusManager.GetFocusedElement();
@@ -197,7 +203,7 @@ public partial class MainView
         GallerySurface.IsEnabled = true;
         _searchLibrarySite = null;
         if (_focusBeforeSearchLibrary?.Focus() != true)
-            OpenSearchLibraryButton.Focus();
+            (Classes.Contains("phone") ? MobileGalleryOptionsButton : OpenSearchLibraryButton).Focus();
         _focusBeforeSearchLibrary = null;
         return true;
     }

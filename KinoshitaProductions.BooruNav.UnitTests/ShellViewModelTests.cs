@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -23,12 +24,39 @@ public class ShellViewModelTests
 
         shell.Current.ShouldBeSameAs(main);
         main.ActiveSite.ShouldBe(BooruSite.Safebooru);
-        main.Sites.ShouldBe([BooruSite.Safebooru, BooruSite.Gelbooru, BooruSite.Nozomi]);
+        main.Sites.ShouldBe([BooruSite.Safebooru, BooruSite.Gelbooru]);
 
         await shell.InitializeAsync();
 
         main.Rows[0].Tiles[0].Post.SiteId.ShouldBe(BooruSite.Safebooru.Id);
         main.Rows[0].Tiles[0].Post.Id.ShouldBe(17u);
+    }
+
+    [Fact]
+    public async Task Updating_falls_back_to_safebooru_when_the_old_default_nozomi_was_selected()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var catalog = new BooruCatalogStore(Path.Combine(directory.FullName, "boorus.json"));
+            await catalog.SaveAsync(new BooruCatalogState(BooruSite.Nozomi.Id, []), token);
+            using var nozomi = new NozomiClient();
+            using var http = new HttpClient(new Fixture());
+            var main = new MainViewModel(nozomi, LocalizationService.Instance, remote: new RemoteBooruClient(http), catalog: catalog);
+
+            await main.InitializeBoorusAsync();
+
+            main.ActiveSite.ShouldBe(BooruSite.Safebooru);
+            main.Sites.ShouldNotContain(BooruSite.Nozomi);
+            main.Rows[0].Tiles[0].Post.SiteId.ShouldBe(BooruSite.Safebooru.Id);
+        }
+        finally
+        {
+            foreach (var file in directory.EnumerateFiles())
+                file.Delete();
+            directory.Delete();
+        }
     }
 
     [Fact]

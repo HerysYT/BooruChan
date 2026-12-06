@@ -142,6 +142,46 @@ public class BooruEditorTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task Nozomi_shows_a_content_notice_and_can_be_added_and_removed_manually()
+    {
+        using var fixture = new EditorFixture(BooruEngine.Dapi);
+        var model = fixture.CreateModel();
+        var view = new MainView { DataContext = model };
+        var owner = new Window { Width = 1100, Height = 760, Content = view };
+        owner.Show();
+        try
+        {
+            model.Sites.ShouldNotContain(BooruSite.Nozomi);
+            var editor = await OpenEditorAsync(view, owner);
+            var notice = FindEditorControl<TextBlock>(editor, "NozomiContentNotice");
+            notice.IsVisible.ShouldBeFalse();
+
+            FindEditorControl<TextBox>(editor, "BooruAddressInput").Text = "nozomi.la";
+            Dispatcher.UIThread.RunJobs();
+            notice.IsVisible.ShouldBeTrue();
+            FindEditorControl<Expander>(editor, "BooruApiOptions").IsVisible.ShouldBeFalse();
+            FindEditorControl<Button>(editor, "BooruTestButton").IsVisible.ShouldBeFalse();
+            fixture.Transport.Requests.ShouldNotContain(request => request.Uri.Host.EndsWith(".nozomi.la", StringComparison.Ordinal));
+
+            Click(FindEditorControl<Button>(editor, "BooruSaveButton"));
+            await UntilAsync(() => model.ActiveSite == BooruSite.Nozomi && !model.IsLoading);
+            model.Sites.ShouldContain(BooruSite.Nozomi);
+            model.SupportsRatings.ShouldBeFalse();
+
+            Click(view.FindControl<Button>("ManageBooruButton").ShouldNotBeNull());
+            await UntilAsync(() => owner.OwnedWindows.Count == 1);
+            Click(FindEditorControl<Button>(owner.OwnedWindows.Single(), "BooruRemoveButton"));
+            await UntilAsync(() => model.ActiveSite == BooruSite.Safebooru && !model.IsLoading);
+            model.Sites.ShouldNotContain(BooruSite.Nozomi);
+        }
+        finally
+        {
+            foreach (var child in owner.OwnedWindows.ToArray()) child.Close();
+            owner.Close();
+        }
+    }
+
     private static T FindEditorControl<T>(Window editor, string name) where T : Control =>
         editor.GetLogicalDescendants().OfType<T>().Single(control => control.Name == name);
 
@@ -201,6 +241,9 @@ public class BooruEditorTests
         {
             var uri = request.RequestUri!;
             Requests.Add(new CapturedRequest(uri, request.Headers.Authorization is not null));
+            if (uri.Host.EndsWith(".nozomi.la", StringComparison.Ordinal))
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+
             var matchingEndpoint = engine == BooruEngine.Dapi ? uri.AbsolutePath.EndsWith("/index.php", StringComparison.Ordinal)
                 : engine == BooruEngine.Danbooru && uri.AbsolutePath.EndsWith("/posts.json", StringComparison.Ordinal);
             if (!matchingEndpoint)

@@ -9,15 +9,21 @@ Fork de [KinoshitaProductions.BooruNav.NET](https://github.com/KinoshitaProducti
 ## Instalação e uso
 
 - **Windows x64**. Extraia o pacote inteiro e abra `Booruちゃん.exe`. O runtime e o player VLC acompanham o pacote.
-- **Android 12 ou mais recente**. Instale o APK. O pacote de teste usa assinatura de desenvolvimento. Vídeos e imagens em tamanho original abrem no navegador do aparelho.
+- **Android 12 ou mais recente**. Instale o APK. O pacote de teste usa assinatura de desenvolvimento. Vídeos tocam dentro do app. A opção de abrir a imagem original usa o navegador.
 
 A galeria abre no Safebooru na primeira execução. O seletor mantém as tags da busca ao trocar de booru. Use o **X** no campo para limpar as tags. No Windows, use **Ctrl+Z** para desfazer. Role até perto do fim da galeria para carregar mais posts automaticamente. Use sublinhado dentro de tags compostas, como `round_glasses`, e separe tags diferentes com espaços.
+
+O Nozomi é opcional. Para ativá-lo, informe `nozomi.la` em **Adicionar booru** e salve. Esse site pode exibir conteúdo adulto e não oferece filtro de classificação no app.
 
 Na prévia, abra **Tags** pelo ícone no canto superior direito. Cada toque alterna entre incluir a tag na busca (**+**), bloqueá-la no booru do post (**−**) e deixá-la neutra (**○**). Marque quantas quiser e use o botão de confirmação ou volte para aplicar as mudanças e atualizar a galeria. As cores indicam o tipo de tag. Artistas aparecem primeiro, seguidos pelos metadados. As demais tags ficam em ordem alfabética.
 
 No Android, deslize sobre a imagem para passar entre as mídias e os posts. Os botões de seta também navegam pelos posts.
 
+Em telas estreitas no Android, **Explorar** e **Favoritos** ficam na barra inferior. No topo, escolha o booru, busque por tags e abra **Filtros** para ajustar a classificação. **Opções** reúne cadastro de boorus, buscas salvas e downloads em lote. Para baixar vários posts, toque em **Opções → Selecionar posts** e use **Baixar** na barra inferior.
+
 Abra um post para reproduzir o GIF no Windows ou no Android. As miniaturas da galeria ficam estáticas. Os downloads individuais e em lote preservam o formato e a resolução do arquivo original disponibilizado pelo site. Se o original estiver indisponível, o app informa a falha.
+
+O visualizador ocupa a área do app. Em telas estreitas, as setas dos posts, **Baixar** e **Favoritar** ficam abaixo da mídia. **Tags** e **Mais** ficam no topo. Toque no ícone de áudio para alternar o mudo e use o slider ao lado para ajustar o volume, que é salvo no perfil. Vídeos começam automaticamente e no mudo. Abra **Mais → Iniciar vídeos no mudo** para mudar essa preferência.
 
 Use **Adicionar booru** e informe o domínio, como `exemplo.org`. O app acrescenta HTTPS, detecta DAPI ou Danbooru e usa o domínio como nome se o campo estiver vazio. Sites com API pública funcionam com as credenciais em branco. Quando o site exigir autenticação, abra **Configurar** para informar seu usuário ou ID e sua chave. Se a detecção falhar, o tipo de API pode ser escolhido manualmente.
 

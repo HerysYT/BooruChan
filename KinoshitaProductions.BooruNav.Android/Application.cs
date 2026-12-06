@@ -2,6 +2,7 @@
 using Android.Runtime;
 using Avalonia;
 using Avalonia.Android;
+using KinoshitaProductions.BooruNav.Media;
 
 namespace KinoshitaProductions.BooruNav.Android
 {
@@ -15,6 +16,7 @@ namespace KinoshitaProductions.BooruNav.Android
         protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
         {
             App.BackgroundDownloads = new AndroidBackgroundDownloadService();
+            VideoPlayback.CreateSession = () => new AndroidVideoPlaybackSession();
             return base.CustomizeAppBuilder(builder)
             .WithInterFont();
         }

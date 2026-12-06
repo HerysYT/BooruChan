@@ -37,7 +37,8 @@ public sealed class RemoteImage : Panel
         VerticalAlignment = VerticalAlignment.Bottom,
         Margin = new Thickness(8),
         IsVisible = false,
-        MinHeight = 32
+        MinHeight = 48,
+        MinWidth = 48
     };
 
     private readonly ImageLoader? _loader;

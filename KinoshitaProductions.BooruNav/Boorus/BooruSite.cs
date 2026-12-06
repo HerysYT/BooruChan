@@ -16,7 +16,7 @@ public sealed record BooruSite(string Name, Uri BaseUri, BooruEngine Engine, str
     public static BooruSite Safebooru { get; } = new("Safebooru", new Uri("https://safebooru.org/"), BooruEngine.Dapi);
     public static BooruSite Gelbooru { get; } = new("Gelbooru", new Uri("https://gelbooru.com/"), BooruEngine.Dapi);
     public static BooruSite Nozomi { get; } = new("Nozomi.la", new Uri("https://nozomi.la/"), BooruEngine.Nozomi);
-    public static IReadOnlyList<BooruSite> Defaults { get; } = Array.AsReadOnly(new[] { Safebooru, Gelbooru, Nozomi });
+    public static IReadOnlyList<BooruSite> Defaults { get; } = Array.AsReadOnly(new[] { Safebooru, Gelbooru });
 
     public static bool IsDefault(string id) => Defaults.Any(site => site.Id == id);
 

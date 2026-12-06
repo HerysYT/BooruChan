@@ -215,7 +215,7 @@ public partial class MainView
         credentials.Children.Add(combinedFields);
         var userLabel = AddField(credentials, text.Get("Booru_UserId"), identity);
         AddField(credentials, text.Get("Booru_ApiKey"), key);
-        if (!BooruCatalogStore.CanPersistApiKeys)
+        if (!model.CanRememberBooruCredentials)
             credentials.Children.Add(new TextBlock { Text = text.Get("Booru_CredentialsSessionOnly"), TextWrapping = TextWrapping.Wrap });
 
         var getKey = new Button { Content = text.Get("Booru_GelbooruAccount") };

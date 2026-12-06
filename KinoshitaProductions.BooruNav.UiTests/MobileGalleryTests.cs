@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using KinoshitaProductions.BooruNav.Boorus;
 using KinoshitaProductions.BooruNav.Localization;
@@ -46,7 +47,7 @@ public class MobileGalleryTests
             gallery.Bounds.Height.ShouldBeGreaterThan(450);
             var favorites = view.FindControl<Button>("FavoritesTab").ShouldNotBeNull();
             var explore = view.FindControl<Button>("ExploreTab").ShouldNotBeNull();
-            foreach (var name in new[] { "ExploreTab", "FavoritesTab", "MobileGalleryOptionsButton", "RatingButton" })
+            foreach (var name in new[] { "ExploreTab", "FavoritesTab", "AddBooruButton", "MobileGalleryOptionsButton", "RatingButton" })
             {
                 var control = view.FindControl<Button>(name).ShouldNotBeNull();
                 AssertReachable(control, view);
@@ -56,8 +57,29 @@ public class MobileGalleryTests
             var search = view.FindControl<TextBox>("SearchBox").ShouldNotBeNull();
             AssertReachable(search, view);
             search.Bounds.Width.ShouldBeGreaterThan(120);
-            foreach (var name in new[] { "AddBooruButton", "ManageBooruButton", "OpenSearchLibraryButton" })
+            foreach (var name in new[] { "ManageBooruButton", "OpenSearchLibraryButton" })
                 view.FindControl<Button>(name).ShouldNotBeNull().IsEffectivelyVisible.ShouldBeFalse();
+
+            var selector = view.FindControl<ComboBox>("BooruSelector").ShouldNotBeNull();
+            var add = view.FindControl<Button>("AddBooruButton").ShouldNotBeNull();
+            var galleryOptions = view.FindControl<Button>("MobileGalleryOptionsButton").ShouldNotBeNull();
+            var selectorPosition = selector.TranslatePoint(default, view).ShouldNotBeNull();
+            var addPosition = add.TranslatePoint(default, view).ShouldNotBeNull();
+            var optionsPosition = galleryOptions.TranslatePoint(default, view).ShouldNotBeNull();
+            addPosition.Y.ShouldBe(selectorPosition.Y);
+            optionsPosition.Y.ShouldBe(addPosition.Y);
+            addPosition.X.ShouldBeGreaterThanOrEqualTo(selectorPosition.X + selector.Bounds.Width);
+            optionsPosition.X.ShouldBeGreaterThanOrEqualTo(addPosition.X + add.Bounds.Width);
+            galleryOptions.Content.ShouldBeOfType<PathIcon>();
+
+            Click(window, add);
+            var editor = window.OwnedWindows.Single();
+            editor.GetLogicalDescendants().OfType<TextBox>().Single(control => control.Name == "BooruAddressInput")
+                .IsEffectivelyVisible.ShouldBeTrue();
+            editor.Close();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            selector.IsEffectivelyEnabled.ShouldBeTrue();
 
             var connect = view.FindControl<Button>("ConnectAfterLoadButton").ShouldNotBeNull();
             connect.IsEffectivelyVisible.ShouldBeFalse();
@@ -121,6 +143,7 @@ public class MobileGalleryTests
         }
         finally
         {
+            foreach (var child in window.OwnedWindows.ToArray()) child.Close();
             window.Close();
         }
     }
@@ -146,6 +169,9 @@ public class MobileGalleryTests
             Click(window, options);
             var menu = options.Flyout.ShouldBeOfType<MenuFlyout>();
             menu.IsOpen.ShouldBeTrue();
+            var menuActions = menu.Items.OfType<MenuItem>().ToArray();
+            menuActions.ShouldContain(item => Equals(item.Header, LocalizationService.Instance["Booru_Settings"]));
+            menuActions.ShouldNotContain(item => Equals(item.Header, LocalizationService.Instance["Booru_Add"]));
             var select = menu.Items.OfType<MenuItem>().Single(item => item.Name == "PhoneSelectMenuItem");
             select.IsEffectivelyVisible.ShouldBeTrue();
             select.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

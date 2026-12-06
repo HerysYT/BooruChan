@@ -27,6 +27,7 @@ public partial class App : Application
     public static IServiceProvider Services { get; private set; } = default!;
 
     public static IBackgroundDownloadService? BackgroundDownloads { get; set; }
+    public static IBooruKeyProtector? BooruKeyProtector { get; set; }
 
     /// <summary>
     /// Whether the runtime device-switcher overlay is shown. A plain switch for now — replace this
@@ -78,7 +79,7 @@ public partial class App : Application
         services.AddSingleton(_ => new RemoteBooruClient(CreateHttpClient(DecompressionMethods.All, allowRedirects: false)));
         services.AddSingleton(_ => new BooruTagClient(CreateHttpClient(DecompressionMethods.All, allowRedirects: false)));
         services.AddSingleton(_ => new BooruCatalogStore(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "boorus.json")));
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "boorus.json"), BooruKeyProtector));
         services.AddSingleton(_ => new ImageLoader(CreateHttpClient(DecompressionMethods.All, mediaReferer: true)));
         services.AddSingleton(_ => new MediaDownloader(CreateHttpClient(DecompressionMethods.None, mediaReferer: true)));
         services.AddSingleton(_ => new DownloadFolderStore(Path.Combine(

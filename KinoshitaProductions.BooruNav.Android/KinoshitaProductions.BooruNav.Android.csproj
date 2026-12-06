@@ -6,8 +6,8 @@
     <Nullable>enable</Nullable>
     <ApplicationId>io.github.herysyt.booruchan</ApplicationId>
     <ApplicationTitle>Booruちゃん</ApplicationTitle>
-    <ApplicationVersion>14</ApplicationVersion>
-    <ApplicationDisplayVersion>1.0.13</ApplicationDisplayVersion>
+    <ApplicationVersion>16</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.15</ApplicationDisplayVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
     <TrimMode>partial</TrimMode>

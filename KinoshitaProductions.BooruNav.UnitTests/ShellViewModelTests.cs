@@ -1,6 +1,8 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using KinoshitaProductions.BooruNav.Boorus;
@@ -81,6 +83,57 @@ public class ShellViewModelTests
 
         await main.ActivateBooruAsync(BooruSite.Safebooru, "portrait");
         main.Query.ShouldBe("portrait");
+    }
+
+    [Fact]
+    public async Task Saving_the_same_profile_again_retries_a_transient_key_protection_failure()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var path = Path.Combine(directory.FullName, "boorus.json");
+            var protector = new TransientKeyProtector();
+            var catalog = new BooruCatalogStore(path, protector);
+            await catalog.SaveAsync(new BooruCatalogState(BooruSite.Safebooru.Id, []), token);
+            var previousJson = await File.ReadAllTextAsync(path, token);
+            using var nozomi = new NozomiClient();
+            using var http = new HttpClient(new Fixture());
+            var main = new MainViewModel(nozomi, LocalizationService.Instance, remote: new RemoteBooruClient(http), catalog: catalog);
+            await main.InitializeBoorusAsync();
+            var updated = BooruSite.Safebooru with { UserId = "fixture-user", ApiKey = "fixture-retry-key" };
+
+            protector.FailProtection = true;
+            await main.SaveBooruAsync(updated, updated.Id);
+
+            main.ActiveSite.ShouldBe(updated);
+            (await File.ReadAllTextAsync(path, token)).ShouldBe(previousJson);
+            protector.FailProtection = false;
+
+            await main.SaveBooruAsync(updated, updated.Id);
+
+            var reopened = await new BooruCatalogStore(path, new TransientKeyProtector()).LoadAsync(token);
+            reopened.SelectedId.ShouldBe(updated.Id);
+            reopened.SavedSites.ShouldHaveSingleItem().ShouldBe(updated);
+            (await File.ReadAllTextAsync(path, token)).ShouldNotContain(updated.ApiKey);
+        }
+        finally
+        {
+            foreach (var file in directory.EnumerateFiles())
+                file.Delete();
+            directory.Delete();
+        }
+    }
+
+    private sealed class TransientKeyProtector : IBooruKeyProtector
+    {
+        public bool FailProtection { get; set; }
+
+        public string Protect(string key) => FailProtection
+            ? throw new CryptographicException("Synthetic protection failure.")
+            : Convert.ToBase64String(Encoding.UTF8.GetBytes(key));
+
+        public string? Unprotect(string protectedKey) => Encoding.UTF8.GetString(Convert.FromBase64String(protectedKey));
     }
 
     private sealed class Fixture : HttpMessageHandler

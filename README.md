@@ -27,6 +27,8 @@ O visualizador ocupa a área do app. Em telas estreitas, as setas dos posts, **B
 
 Use **Adicionar booru** e informe o domínio, como `exemplo.org`. O app acrescenta HTTPS, detecta DAPI ou Danbooru e usa o domínio como nome se o campo estiver vazio. Sites com API pública funcionam com as credenciais em branco. Quando o site exigir autenticação, abra **Configurar** para informar seu usuário ou ID e sua chave. Se a detecção falhar, o tipo de API pode ser escolhido manualmente.
 
+No Android, toque em **Salvar** para guardar as credenciais no aparelho. As chaves da API ficam cifradas com o Android Keystore.
+
 Use **Classificação** para marcar as categorias visíveis e **Configurar** para editar o perfil do site. Em **Favoritos**, use **Exportar** e **Importar** para transferir a coleção em JSON.
 
 Abra **Tags bloqueadas** no menu da galeria e escolha **Todos os boorus** ou o site atual. Digite `-bara` para ocultar posts com essa tag ou `+landscape` para mostrar apenas posts com essa tag. Separe várias entradas por espaços. Clique em uma tag da lista para alternar entre **Negativo**, **Positivo** e **Desativado**. Cada regra do site prevalece sobre a regra global da mesma tag. O filtro vale na galeria, nos favoritos exibidos e nos downloads. Para excluir uma tag de uma única busca, digite `-bara` no campo de busca.

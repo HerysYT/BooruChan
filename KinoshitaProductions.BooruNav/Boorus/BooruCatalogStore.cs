@@ -14,18 +14,31 @@ namespace KinoshitaProductions.BooruNav.Boorus;
 
 public sealed record BooruCatalogState(string? SelectedId, IReadOnlyList<BooruSite> SavedSites);
 
+public interface IBooruKeyProtector
+{
+    string Protect(string key);
+    string? Unprotect(string protectedKey);
+}
+
 public sealed class BooruCatalogStore
 {
     private readonly string _path;
+    private readonly IBooruKeyProtector? _keyProtector;
     public static bool CanPersistApiKeys => OperatingSystem.IsWindows();
+    public bool CanStoreApiKeys => _keyProtector is not null || CanPersistApiKeys;
 
-    public BooruCatalogStore(string path)
+    public BooruCatalogStore(string path, IBooruKeyProtector? keyProtector = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         _path = Path.GetFullPath(path);
+        _keyProtector = keyProtector;
     }
 
-    public async Task<BooruCatalogState> LoadAsync(CancellationToken cancellationToken = default)
+    public Task<BooruCatalogState> LoadAsync(CancellationToken cancellationToken = default) =>
+        _keyProtector is null ? LoadCatalogAsync(cancellationToken) :
+            Task.Run(() => LoadCatalogAsync(cancellationToken), cancellationToken);
+
+    private async Task<BooruCatalogState> LoadCatalogAsync(CancellationToken cancellationToken)
     {
         using var lease = await AcquireLockAsync(cancellationToken).ConfigureAwait(false);
         return await ReadAsync(cancellationToken).ConfigureAwait(false);
@@ -37,12 +50,18 @@ public sealed class BooruCatalogStore
         Validate(state);
         // Snapshot caller-owned collections before yielding to another update.
         var snapshot = state with { SavedSites = state.SavedSites.ToArray() };
+        await (_keyProtector is null ? SaveCatalogAsync(snapshot, cancellationToken) :
+            Task.Run(() => SaveCatalogAsync(snapshot, cancellationToken), cancellationToken)).ConfigureAwait(false);
+    }
+
+    private async Task SaveCatalogAsync(BooruCatalogState snapshot, CancellationToken cancellationToken)
+    {
         using var lease = await AcquireLockAsync(cancellationToken).ConfigureAwait(false);
         // Refuse to overwrite corrupt data or an unsupported future version.
         await ReadAsync(cancellationToken).ConfigureAwait(false);
         var document = new CatalogDocument(1, snapshot.SelectedId, snapshot.SavedSites.Select(site =>
             new SavedSite(site.Name, site.BaseUri, site.Engine, site.UserId,
-                CanPersistApiKeys && !string.IsNullOrEmpty(site.ApiKey) ? Protect(site.ApiKey) : null,
+                CanStoreApiKeys && !string.IsNullOrEmpty(site.ApiKey) ? ProtectKey(site.ApiKey) : null,
                 JsonSerializer.SerializeToElement(Enum.IsDefined(site.Rating) ? site.Rating : ContentRating.All),
                 JsonSerializer.SerializeToElement(ValidVisibleRatings(site.VisibleRatings)))).ToArray());
         var temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -95,7 +114,7 @@ public sealed class BooruCatalogStore
             if (document.Version != 1 || document.Sites is null || document.Sites.Any(site => site is null))
                 throw new InvalidDataException("A versão ou o conteúdo do catálogo de boorus é inválido.");
             var sites = document.Sites.Select(site => new BooruSite(site.Name, site.BaseUri, site.Engine,
-                site.UserId, string.IsNullOrEmpty(site.ProtectedApiKey) ? null : Unprotect(site.ProtectedApiKey))
+                site.UserId, string.IsNullOrEmpty(site.ProtectedApiKey) ? null : UnprotectKey(site.ProtectedApiKey))
                 { Rating = ReadRating(site.Rating), VisibleRatings = ReadVisibleRatings(site.VisibleRatings) }).ToArray();
             var state = new BooruCatalogState(document.SelectedId, sites);
             Validate(state);
@@ -160,17 +179,21 @@ public sealed class BooruCatalogStore
     private static ContentRatingFilter? ValidVisibleRatings(ContentRatingFilter? value) =>
         value.HasValue && (value.Value & ~ContentRatingFilter.All) == 0 ? value : null;
 
-    private static string Protect(string key)
+    private string ProtectKey(string key) => _keyProtector is null ? ProtectWithDpapi(key) : _keyProtector.Protect(key);
+
+    private string? UnprotectKey(string value) => _keyProtector is not null
+        ? _keyProtector.Unprotect(value)
+        : CanPersistApiKeys ? UnprotectWithDpapi(value) : null;
+
+    private static string ProtectWithDpapi(string key)
     {
         var bytes = Encoding.UTF8.GetBytes(key);
         try { return Convert.ToBase64String(Transform(bytes, protect: true)); }
         finally { CryptographicOperations.ZeroMemory(bytes); }
     }
 
-    private static string Unprotect(string value)
+    private static string UnprotectWithDpapi(string value)
     {
-        if (!CanPersistApiKeys)
-            return "";
         byte[] encrypted;
         try { encrypted = Convert.FromBase64String(value); }
         catch (FormatException) { throw new InvalidDataException("A chave protegida do booru está inválida."); }

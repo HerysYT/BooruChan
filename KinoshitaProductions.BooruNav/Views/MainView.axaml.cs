@@ -341,16 +341,14 @@ public partial class MainView : UserControl
         Grid.SetColumn(GalleryNav, wrapToolbar ? 0 : 1);
         Grid.SetColumnSpan(GalleryNav, wrapToolbar ? 2 : 1);
         Grid.SetRow(SourceBar, phone ? 0 : wrapToolbar ? 2 : 1);
-        SourceBar.ColumnSpacing = phone ? 6 : 8;
-        SourceBar.ColumnDefinitions = new ColumnDefinitions(phone ? "*,Auto" :
-            compact ? "*,Auto,Auto" : "Auto,Auto,Auto,*");
+        SourceBar.ColumnDefinitions = new ColumnDefinitions(compact ? "*,Auto,Auto" : "Auto,Auto,Auto,*");
         SourceBar.RowDefinitions = new RowDefinitions(compact ? "Auto,Auto" : "Auto");
         BooruSelector.Width = compact ? double.NaN : 158;
         foreach (var tools in new Control[] { SearchTools, FavoriteTools })
         {
             Grid.SetRow(tools, compact ? 1 : 0);
             Grid.SetColumn(tools, compact ? 0 : 3);
-            Grid.SetColumnSpan(tools, phone ? 2 : compact ? 3 : 1);
+            Grid.SetColumnSpan(tools, compact ? 3 : 1);
         }
         SearchTools.ColumnDefinitions = new ColumnDefinitions(phone ? "*,Auto,Auto,Auto" : "*,Auto,Auto");
         Grid.SetRow(BulkSelectionBar, phone ? 5 : 2);

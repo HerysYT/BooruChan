@@ -267,9 +267,13 @@
             <Setter Property="IsVisible" Value="{Binding IsFavoritesView}"/>
         </Style>
         <Style Selector="views|MainView.phone StackPanel#GalleryBrand, views|MainView.phone WrapPanel#GalleryNav,
-                         views|MainView.phone Button#AddBooruButton, views|MainView.phone Button#ManageBooruButton,
+                         views|MainView.phone Button#ManageBooruButton,
                          views|MainView.phone StackPanel#FavoriteTools, views|MainView.phone Button#OpenSearchLibraryButton">
             <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.phone Button#AddBooruButton">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector=":is(Control).phone-only">
             <Setter Property="IsVisible" Value="False"/>
@@ -543,9 +547,10 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                     <Button Grid.Column="1" x:Name="AddBooruButton" Classes="gallery-action" Click="OnAddBooru"
-                            IsEnabled="{Binding !IsInitializingBoorus}" AutomationProperties.Name="{i18n:Translate Booru_Add}">
+                            IsEnabled="{Binding !IsInitializingBoorus}" AutomationProperties.Name="{i18n:Translate Booru_Add}"
+                            ToolTip.Tip="{i18n:Translate Booru_Add}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Width="14" Height="14" Data="M10,3 H14 V10 H21 V14 H14 V21 H10 V14 H3 V10 H10 Z"/>
+                            <PathIcon Width="16" Height="16" Data="{StaticResource TagIncludeIcon}"/>
                             <TextBlock Classes="desktop-hint" Text="{i18n:Translate Booru_Add}"/>
                         </StackPanel>
                     </Button>
@@ -557,16 +562,12 @@
                             <TextBlock Classes="desktop-hint" Text="{i18n:Translate Booru_SettingsShort}"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="MobileGalleryOptionsButton" Grid.Column="1" Classes="gallery-action phone-only"
-                            AutomationProperties.Name="{i18n:Translate Mobile_GalleryOptions}">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <PathIcon Width="16" Height="16" Data="{StaticResource MoreIcon}"/>
-                            <TextBlock Text="{i18n:Translate Mobile_Options}"/>
-                        </StackPanel>
+                    <Button x:Name="MobileGalleryOptionsButton" Grid.Column="2" Classes="gallery-action icon-action phone-only"
+                            AutomationProperties.Name="{i18n:Translate Mobile_GalleryOptions}"
+                            ToolTip.Tip="{i18n:Translate Mobile_GalleryOptions}">
+                        <PathIcon Width="18" Height="18" Data="{StaticResource MoreIcon}"/>
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuItem Classes="phone-menu-item" Header="{i18n:Translate Booru_Add}"
-                                          IsEnabled="{Binding !IsInitializingBoorus}" Click="OnAddBooru"/>
                                 <MenuItem Classes="phone-menu-item" Header="{i18n:Translate Booru_Settings}"
                                           IsEnabled="{Binding CanConfigureBooru}" Click="OnManageBooru"/>
                                 <MenuItem x:Name="PhoneTagBlocksMenuItem" Classes="phone-menu-item" Header="{i18n:Translate TagBlocks_Title}"

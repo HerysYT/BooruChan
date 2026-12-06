@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using System.Text;
+using System.Security.Cryptography;
 using KinoshitaProductions.BooruNav.Boorus;
 using Shouldly;
 using Xunit;
@@ -41,6 +43,90 @@ public sealed class BooruCatalogStoreTests : IDisposable
 
         await store.SaveAsync(new(site.Id, [site with { ApiKey = null }]), Token);
         (await store.LoadAsync(Token)).SavedSites.Single().ApiKey.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Platform_protected_credentials_survive_reopening_and_saving_multiple_boorus()
+    {
+        var first = BooruSite.Gelbooru with { UserId = "1234", ApiKey = "synthetic-gelbooru-key" };
+        var second = new BooruSite("Other gallery", new Uri("https://other.fixture.invalid/"),
+            BooruEngine.Danbooru, "fixture-user", "synthetic-danbooru-key");
+        var store = new BooruCatalogStore(StorePath, new TestKeyProtector());
+        store.CanStoreApiKeys.ShouldBeTrue();
+        await store.SaveAsync(new(second.Id, [first, second]), Token);
+
+        var reopened = new BooruCatalogStore(StorePath, new TestKeyProtector());
+        var loaded = await reopened.LoadAsync(Token);
+        loaded.SelectedId.ShouldBe(second.Id);
+        loaded.SavedSites.ShouldBe(new[] { first, second });
+        await reopened.SaveAsync(loaded with { SelectedId = first.Id }, Token);
+
+        var restarted = await new BooruCatalogStore(StorePath, new TestKeyProtector()).LoadAsync(Token);
+        restarted.SelectedId.ShouldBe(first.Id);
+        restarted.SavedSites.ShouldBe(new[] { first, second });
+        var saved = File.ReadAllText(StorePath);
+        saved.ShouldNotContain(first.ApiKey!);
+        saved.ShouldNotContain(second.ApiKey!);
+    }
+
+    [Fact]
+    public async Task Legacy_catalog_without_a_key_keeps_the_site_and_accepts_new_credentials()
+    {
+        Directory.CreateDirectory(_directory);
+        var legacy = """
+            {"Version":1,"SelectedId":"https://gelbooru.com/","Sites":[
+              {"Name":"Gelbooru","BaseUri":"https://gelbooru.com/","Engine":1,"UserId":"1234","ProtectedApiKey":null}
+            ]}
+            """;
+        await File.WriteAllTextAsync(StorePath, legacy, Token);
+        var store = new BooruCatalogStore(StorePath, new TestKeyProtector());
+        var loaded = await store.LoadAsync(Token);
+        var site = loaded.SavedSites.Single();
+        loaded.SelectedId.ShouldBe(site.Id);
+        site.Name.ShouldBe("Gelbooru");
+        site.Engine.ShouldBe(BooruEngine.Dapi);
+        site.UserId.ShouldBe("1234");
+        site.ApiKey.ShouldBeNull();
+
+        var configured = site with { ApiKey = "synthetic-reentered-key" };
+        await store.SaveAsync(new(configured.Id, [configured]), Token);
+        var reopened = await new BooruCatalogStore(StorePath, new TestKeyProtector()).LoadAsync(Token);
+        reopened.SavedSites.Single().ShouldBe(configured);
+        File.ReadAllText(StorePath).ShouldNotContain(configured.ApiKey!);
+    }
+
+    [Fact]
+    public async Task Platform_protected_key_is_removed_only_when_credentials_are_cleared()
+    {
+        var store = new BooruCatalogStore(StorePath, new TestKeyProtector());
+        var site = BooruSite.Gelbooru with { UserId = "1234", ApiKey = "synthetic-cleared-key" };
+        await store.SaveAsync(new(site.Id, [site]), Token);
+        var loaded = await new BooruCatalogStore(StorePath, new TestKeyProtector()).LoadAsync(Token);
+        var cleared = loaded.SavedSites.Single() with { UserId = null, ApiKey = null };
+        await store.SaveAsync(new(cleared.Id, [cleared]), Token);
+
+        var reopened = await new BooruCatalogStore(StorePath, new TestKeyProtector()).LoadAsync(Token);
+        reopened.SavedSites.Single().ShouldBe(cleared);
+        JsonNode.Parse(File.ReadAllText(StorePath))!["Sites"]![0]!["ProtectedApiKey"].ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Key_protection_failure_preserves_the_previous_catalog_and_credentials()
+    {
+        var protector = new TestKeyProtector();
+        var store = new BooruCatalogStore(StorePath, protector);
+        var site = BooruSite.Gelbooru with { UserId = "1234", ApiKey = "synthetic-previous-key" };
+        await store.SaveAsync(new(site.Id, [site]), Token);
+        var before = File.ReadAllText(StorePath);
+        protector.FailProtection = true;
+
+        await Should.ThrowAsync<CryptographicException>(() => store.SaveAsync(
+            new(site.Id, [site with { ApiKey = "synthetic-new-key" }]), Token));
+
+        File.ReadAllText(StorePath).ShouldBe(before);
+        var reopened = await new BooruCatalogStore(StorePath, new TestKeyProtector()).LoadAsync(Token);
+        reopened.SavedSites.Single().ShouldBe(site);
+        Directory.GetFiles(_directory, "*.tmp").ShouldBeEmpty();
     }
 
     [Fact]
@@ -230,6 +316,21 @@ public sealed class BooruCatalogStoreTests : IDisposable
         cancelled.Cancel();
         await Should.ThrowAsync<OperationCanceledException>(() => store.SaveAsync(new(null, []), cancelled.Token));
         File.ReadAllText(StorePath).ShouldBe(original);
+    }
+
+    private sealed class TestKeyProtector : IBooruKeyProtector
+    {
+        public bool FailProtection { get; set; }
+
+        public string Protect(string key)
+        {
+            if (FailProtection)
+                throw new CryptographicException("Synthetic protection failure.");
+            return "fixture-v1:" + Convert.ToBase64String(Encoding.UTF8.GetBytes(key));
+        }
+
+        public string? Unprotect(string protectedKey) =>
+            Encoding.UTF8.GetString(Convert.FromBase64String(protectedKey["fixture-v1:".Length..]));
     }
 
     public void Dispose()

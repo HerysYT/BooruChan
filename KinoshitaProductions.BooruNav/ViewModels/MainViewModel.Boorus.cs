@@ -25,6 +25,7 @@ public partial class MainViewModel
 
     public bool CanConfigureBooru => !IsInitializingBoorus &&
         (ActiveSite.Engine != BooruEngine.Nozomi || Sites.Contains(ActiveSite));
+    public bool CanRememberBooruCredentials => _catalog?.CanStoreApiKeys == true;
     public bool SupportsRatings => ContentRatings.Available(ActiveSite) != ContentRatingFilter.None;
     public bool CanFilterRatings => SupportsRatings && !IsInitializingBoorus;
 
@@ -93,7 +94,10 @@ public partial class MainViewModel
         await SearchAsync();
     }
 
-    public async Task ActivateBooruAsync(BooruSite site, string? query = null)
+    public Task ActivateBooruAsync(BooruSite site, string? query = null) =>
+        ActivateBooruCoreAsync(site, query, saveProfile: false);
+
+    private async Task ActivateBooruCoreAsync(BooruSite site, string? query, bool saveProfile)
     {
         if (IsInitializingBoorus)
             return;
@@ -104,7 +108,7 @@ public partial class MainViewModel
         if (query is not null)
             Query = query;
         var search = SearchAsync();
-        if (profileChanged)
+        if (profileChanged || saveProfile)
             await Task.WhenAll(SaveBoorusAsync(), search);
         else
             await search;
@@ -112,16 +116,15 @@ public partial class MainViewModel
 
     public async Task SaveBooruAsync(BooruSite site, string? previousId)
     {
-        if (site.Id == previousId && Sites.Contains(site))
+        if (site.Id != previousId || !Sites.Contains(site))
         {
-            await ActivateBooruAsync(site);
-            return;
+            _savedSites.RemoveAll(item => item.Id == previousId || item.Id == site.Id);
+            _savedSites.Add(site);
+            RefreshSites();
+            site = Sites.First(item => item.Id == site.Id);
         }
 
-        _savedSites.RemoveAll(item => item.Id == previousId || item.Id == site.Id);
-        _savedSites.Add(site);
-        RefreshSites();
-        await ActivateBooruAsync(Sites.First(item => item.Id == site.Id));
+        await ActivateBooruCoreAsync(site, query: null, saveProfile: true);
     }
 
     public async Task RemoveBooruAsync(string id)

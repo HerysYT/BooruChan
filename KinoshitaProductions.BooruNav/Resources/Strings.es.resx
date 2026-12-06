@@ -177,7 +177,7 @@
   <data name="Booru_Cancel" xml:space="preserve"><value>Cancelar</value></data>
   <data name="Booru_Save" xml:space="preserve"><value>Guardar</value></data>
   <data name="Booru_Testing" xml:space="preserve"><value>Probando conexión…</value></data>
-  <data name="Booru_TestOk" xml:space="preserve"><value>Conexión correcta.</value></data>
+  <data name="Booru_TestOk" xml:space="preserve"><value>Conexión correcta. Pulsa Guardar para conservar los cambios.</value></data>
   <data name="Booru_TestFailed" xml:space="preserve"><value>No se pudieron leer publicaciones. Revisa la dirección y el tipo de API.</value></data>
   <data name="Booru_InvalidSite" xml:space="preserve"><value>Escribe un dominio válido, como ejemplo.org.</value></data>
   <data name="Booru_AddressChanged" xml:space="preserve"><value>Cambió la dirección. Ingresa las credenciales si el sitio nuevo las solicita.</value></data>

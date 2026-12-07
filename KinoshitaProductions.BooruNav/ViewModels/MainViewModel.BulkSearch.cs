@@ -16,7 +16,7 @@ public partial class MainViewModel
         var ratings = ContentRatings.GetSelection(site);
         var items = BulkMediaDownload.FromSearch((cursor, cancellation) => site.Engine == BooruEngine.Nozomi
             ? _client.SearchForDownloadAsync(query, cursor, 48, cancellation)
-            : _remote!.SearchAsync(site, query, cursor, 60, ratings, cancellation), token, retry);
+            : _remote!.SearchAsync(site, query, cursor, 60, ratings, cancellation), token, retry, ResolveAlbumAsync);
         // Filter after raw page validation: hidden pages must not disguise repeated server results.
         await foreach (var item in items)
             if (!IsPostBlocked(item.Post))

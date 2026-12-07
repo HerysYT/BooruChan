@@ -80,8 +80,10 @@ public partial class App : Application
         services.AddSingleton(_ => new BooruTagClient(CreateHttpClient(DecompressionMethods.All, allowRedirects: false)));
         services.AddSingleton(_ => new BooruCatalogStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "boorus.json"), BooruKeyProtector));
-        services.AddSingleton(_ => new ImageLoader(CreateHttpClient(DecompressionMethods.All, mediaReferer: true)));
-        services.AddSingleton(_ => new MediaDownloader(CreateHttpClient(DecompressionMethods.None, mediaReferer: true)));
+        services.AddSingleton(provider => new ImageLoader(CreateHttpClient(DecompressionMethods.All,
+            mediaBooruClient: provider.GetRequiredService<RemoteBooruClient>())));
+        services.AddSingleton(provider => new MediaDownloader(CreateHttpClient(DecompressionMethods.None,
+            mediaBooruClient: provider.GetRequiredService<RemoteBooruClient>())));
         services.AddSingleton(_ => new DownloadFolderStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "download-folder.txt")));
         services.AddSingleton(_ => new VideoPreferencesStore(Path.Combine(
@@ -99,7 +101,8 @@ public partial class App : Application
         services.AddTransient<LanguageSelectorViewModel>();
     }
 
-    private static HttpClient CreateHttpClient(DecompressionMethods decompression, bool mediaReferer = false, bool allowRedirects = true)
+    private static HttpClient CreateHttpClient(DecompressionMethods decompression, bool allowRedirects = true,
+        RemoteBooruClient? mediaBooruClient = null)
     {
         var handler = new SocketsHttpHandler
         {
@@ -107,7 +110,7 @@ public partial class App : Application
             AllowAutoRedirect = allowRedirects,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5)
         };
-        var client = new HttpClient(mediaReferer ? new MediaRefererHandler(handler) : handler);
+        var client = new HttpClient(mediaBooruClient is null ? handler : new MediaRefererHandler(handler, mediaBooruClient));
         client.DefaultRequestHeaders.UserAgent.ParseAdd(NozomiClient.UserAgent);
         return client;
     }

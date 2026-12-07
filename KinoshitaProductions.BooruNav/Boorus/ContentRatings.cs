@@ -17,10 +17,10 @@ public static class ContentRatings
     private static readonly IReadOnlyList<ContentRating> FourRatings = Array.AsReadOnly(new[]
         { ContentRating.All, ContentRating.Safe, ContentRating.Sensitive, ContentRating.Questionable, ContentRating.Explicit });
 
-    public static IReadOnlyList<ContentRating> Choices(BooruSite site) => site.Engine == BooruEngine.Nozomi
+    public static IReadOnlyList<ContentRating> Choices(BooruSite site) => site.Engine is BooruEngine.Nozomi or BooruEngine.Hitomi or BooruEngine.Nhentai
         ? Unclassified : UsesFourRatings(site) ? FourRatings : ThreeRatings;
 
-    public static ContentRatingFilter Available(BooruSite site) => site.Engine == BooruEngine.Nozomi
+    public static ContentRatingFilter Available(BooruSite site) => site.Engine is BooruEngine.Nozomi or BooruEngine.Hitomi or BooruEngine.Nhentai
         ? ContentRatingFilter.None : UsesFourRatings(site) ? ContentRatingFilter.All
         : ContentRatingFilter.Safe | ContentRatingFilter.Questionable | ContentRatingFilter.Explicit;
 
@@ -36,7 +36,7 @@ public static class ContentRatings
 
     public static ContentRatingFilter GetSelection(BooruSite site)
     {
-        if (site.Engine == BooruEngine.Nozomi)
+        if (site.Engine is BooruEngine.Nozomi or BooruEngine.Hitomi or BooruEngine.Nhentai)
             return ContentRatingFilter.All;
         var available = Available(site);
         if (site.VisibleRatings is { } selection)

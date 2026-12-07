@@ -330,4 +330,8 @@
   <data name="DownloadHistory_Canceled" xml:space="preserve"><value>Cancelada</value></data>
   <data name="DownloadHistory_Summary" xml:space="preserve"><value>{0} guardados · {1} omitidos · {2} fallidos</value></data>
   <data name="Booru_NozomiContentNotice" xml:space="preserve"><value>Nozomi puede mostrar contenido para adultos. Este sitio carece de filtro por clasificación.</value></data>
+  <data name="Booru_HitomiContentNotice" xml:space="preserve"><value>Hitomi puede mostrar contenido para adultos. Este sitio carece de filtro por clasificación. Selecciona una portada para abrir las páginas del álbum.</value></data>
+  <data name="Booru_NhentaiContentNotice" xml:space="preserve"><value>nhentai.net puede mostrar contenido para adultos. El filtro por clasificación no está disponible en esta app. Selecciona una portada para abrir las páginas del álbum. Puedes introducir una clave de API opcional en Credenciales de la API.</value></data>
+  <data name="Album_Loading" xml:space="preserve"><value>Cargando páginas del álbum…</value></data>
+  <data name="Album_LoadFailed" xml:space="preserve"><value>No se pudieron cargar las páginas del álbum. Inténtalo de nuevo.</value></data>
 </root>

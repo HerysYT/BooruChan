@@ -875,6 +875,20 @@
                             <controls:RemoteImage x:Name="PreviewPoster" Request="{Binding SelectedPreview}" DecodeSize="1920"/>
                             <ContentControl x:Name="PreviewVideoSurface" IsVisible="False"
                                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                            <Border IsVisible="{Binding ShowAlbumStatus}" Background="#EE20202C"
+                                    CornerRadius="7" Padding="12,8" Margin="8" VerticalAlignment="Bottom">
+                                <StackPanel Spacing="6" AutomationProperties.LiveSetting="Polite">
+                                    <StackPanel IsVisible="{Binding IsLoadingAlbum}" Spacing="5">
+                                        <TextBlock Text="{i18n:Translate Album_Loading}" TextWrapping="Wrap"/>
+                                        <ProgressBar Height="3" IsIndeterminate="True" Foreground="#DFACF8"/>
+                                    </StackPanel>
+                                    <StackPanel IsVisible="{Binding AlbumLoadFailed}" Spacing="6">
+                                        <TextBlock Text="{i18n:Translate Album_LoadFailed}" TextWrapping="Wrap"/>
+                                        <Button Classes="gallery-action" Command="{Binding LoadSelectedAlbumCommand}"
+                                                Content="{i18n:Translate Gallery_Retry}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                         </Grid>
                     </Border>
                     <Grid Grid.Row="2" Classes="post-media-only" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
@@ -912,7 +926,7 @@
                               ColumnDefinitions="48,*,*,48" ColumnSpacing="8"/>
                         <UniformGrid x:Name="PreviewActions" Grid.Row="2" Rows="1">
                             <Button x:Name="DownloadButton" Classes="gallery-action icon-action primary" Click="OnDownloadClick"
-                                    Margin="0,0,6,0" IsEnabled="{Binding !IsDownloading}" AutomationProperties.Name="{i18n:Translate Library_Download}">
+                                    Margin="0,0,6,0" IsEnabled="{Binding CanDownloadSelected}" AutomationProperties.Name="{i18n:Translate Library_Download}">
                                 <StackPanel Classes="phone-action-content">
                                     <PathIcon Width="18" Height="18" Data="{StaticResource DownloadIcon}"/>
                                     <TextBlock Classes="phone-only" Text="{i18n:Translate Library_Download}"/>
@@ -961,7 +975,8 @@
                                                 <Separator/>
                                             </StackPanel>
                                             <Button Classes="gallery-action viewer-option" HorizontalAlignment="Stretch" Click="OnPreviewSaveAs"
-                                                    IsEnabled="{Binding !IsDownloading}" Content="{i18n:Translate Library_SaveAs}"/>
+                                                    IsEnabled="{Binding CanDownloadSelected}"
+                                                    Content="{i18n:Translate Library_SaveAs}"/>
                                             <Button Classes="gallery-action viewer-option" HorizontalAlignment="Stretch" Click="OnPreviewChooseFolder"
                                                     IsEnabled="{Binding !IsDownloading}" Content="{i18n:Translate Library_ChooseFolder}"/>
                                             <TextBlock Text="{Binding DownloadFolderName}" TextWrapping="Wrap" MaxWidth="218"

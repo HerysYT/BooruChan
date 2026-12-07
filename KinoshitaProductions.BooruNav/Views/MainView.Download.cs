@@ -39,6 +39,8 @@ public partial class MainView
             model.ActionMessage = text.Get("Library_SelectPost");
             return;
         }
+        if (post.NeedsAlbumDetails)
+            return;
         if (model.IsPostBlocked(post))
         {
             model.ActionMessage = text.Get("TagBlocks_PostBlocked");

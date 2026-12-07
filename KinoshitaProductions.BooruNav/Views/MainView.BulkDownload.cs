@@ -29,8 +29,10 @@ public partial class MainView
 
         var posts = model.BulkSelectedPosts.ToArray();
         BulkSaveSelectedButton.Flyout?.Hide();
-        await RunBulkDownloadAsync(model, (_, token) => BulkMediaDownload.FromPosts(posts, token),
-            posts.Sum(post => post.MediaItems.Count), model.ActiveSite.Name);
+        int? total = posts.Any(post => post.NeedsAlbumDetails) ? null : posts.Sum(post => post.MediaItems.Count);
+        await RunBulkDownloadAsync(model, (retry, token) => BulkMediaDownload.FromPosts(posts, token,
+            (post, cancellation) => retry.ExecuteAsync(next => model.ResolveAlbumAsync(post, next), cancellation)),
+            total, model.ActiveSite.Name);
     }
 
     private async void OnDownloadBulkTags(object? sender, RoutedEventArgs e)

@@ -57,7 +57,9 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private bool _hasMore;
     [ObservableProperty] private bool _loadFailed;
     [ObservableProperty] private bool _pageScanPaused;
-    [ObservableProperty] private NozomiPost? _selectedPost;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDownloadSelected))]
+    private NozomiPost? _selectedPost;
     [ObservableProperty] private NozomiMedia? _selectedMedia;
 
     public bool ShowGalleryProgress => IsFavoritesView ? IsLoadingFavorites : IsLoading;
@@ -82,7 +84,7 @@ public partial class MainViewModel : ViewModelBase
     public bool HasNextMedia => _mediaIndex + 1 < SelectedPost?.MediaItems.Count;
     public bool CanPlayVideo => SelectedMedia?.IsVideo == true &&
         (VideoPlayback.IsAvailable || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS());
-    public bool CanOpenImage => SelectedMedia is { IsVideo: false };
+    public bool CanOpenImage => SelectedPost is { NeedsAlbumDetails: false } && SelectedMedia is { IsVideo: false };
     public ImageRequest? SelectedPreview
     {
         get
@@ -261,6 +263,14 @@ public partial class MainViewModel : ViewModelBase
     public void ShowPreview(NozomiPost post)
     {
         if (IsPostBlocked(post)) return;
+        CancelAlbumLoading();
+        ApplyPreview(post);
+        if (post.NeedsAlbumDetails)
+            _ = LoadSelectedAlbumAsync();
+    }
+
+    private void ApplyPreview(NozomiPost post)
+    {
         SelectedPost = post;
         UpdateSelectedTags();
         UpdateSelectedTile();
@@ -284,6 +294,7 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void ClosePreview()
     {
+        CancelAlbumLoading();
         SelectedPost = null;
         UpdateSelectedTags();
         UpdateSelectedTile();

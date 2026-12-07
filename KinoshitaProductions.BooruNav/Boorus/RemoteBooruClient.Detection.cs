@@ -27,6 +27,10 @@ public sealed partial class RemoteBooruClient
         token.ThrowIfCancellationRequested();
         if (baseUri == BooruSite.Nozomi.BaseUri)
             return new BooruApiDetection(BooruEngine.Nozomi, false);
+        if (baseUri == BooruSite.Hitomi.BaseUri)
+            return new BooruApiDetection(BooruEngine.Hitomi, false);
+        if (baseUri == BooruSite.Nhentai.BaseUri)
+            return new BooruApiDetection(BooruEngine.Nhentai, false);
 
         var engines = baseUri.Host.EndsWith(".donmai.us", StringComparison.OrdinalIgnoreCase)
             ? new[] { BooruEngine.Danbooru, BooruEngine.Dapi }

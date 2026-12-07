@@ -62,6 +62,10 @@ public sealed partial class RemoteBooruClient(HttpClient client)
         if (pageSize is < 1 or > 200)
             throw new ArgumentOutOfRangeException(nameof(pageSize));
         cancellationToken.ThrowIfCancellationRequested();
+        if (site.Engine == BooruEngine.Hitomi)
+            return await SearchHitomiAsync(site, query, page, pageSize, postId, cancellationToken).ConfigureAwait(false);
+        if (site.Engine == BooruEngine.Nhentai)
+            return await SearchNhentaiAsync(site, query, page, pageSize, postId, cancellationToken).ConfigureAwait(false);
         if (selection == ContentRatingFilter.None)
             return new NozomiPage([], page + 1, false, 0);
         if (site.Engine is not (BooruEngine.Dapi or BooruEngine.Danbooru) ||

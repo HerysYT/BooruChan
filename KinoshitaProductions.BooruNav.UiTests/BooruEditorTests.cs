@@ -182,6 +182,116 @@ public class BooruEditorTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("hitomi.la")]
+    [InlineData("www.hitomi.la")]
+    public async Task Hitomi_is_optional_and_saves_a_canonical_gallery_without_credentials(string domain)
+    {
+        using var fixture = new EditorFixture(BooruEngine.Dapi);
+        var model = fixture.CreateModel();
+        var view = new MainView { DataContext = model };
+        var owner = new Window { Width = 1100, Height = 760, Content = view };
+        owner.Show();
+        try
+        {
+            model.Sites.ShouldNotContain(BooruSite.Hitomi);
+            var editor = await OpenEditorAsync(view, owner);
+            FindEditorControl<TextBox>(editor, "BooruUserInput").Text = "unused-user";
+            FindEditorControl<TextBox>(editor, "BooruKeyInput").Text = "unused-key";
+            FindEditorControl<TextBox>(editor, "BooruAddressInput").Text = domain;
+            Dispatcher.UIThread.RunJobs();
+            var notice = FindEditorControl<TextBlock>(editor, "NozomiContentNotice");
+            notice.IsVisible.ShouldBeTrue();
+            notice.Text.ShouldNotBeNull().ShouldContain("Hitomi");
+            FindEditorControl<Expander>(editor, "BooruAuthenticationOptions").IsVisible.ShouldBeFalse();
+            FindEditorControl<Expander>(editor, "BooruApiOptions").IsVisible.ShouldBeFalse();
+            FindEditorControl<Button>(editor, "BooruTestButton").IsVisible.ShouldBeFalse();
+            fixture.Transport.Requests.ShouldBeEmpty();
+
+            Click(FindEditorControl<Button>(editor, "BooruSaveButton"));
+            await UntilAsync(() => model.ActiveSite.Engine == BooruEngine.Hitomi && !model.IsLoading);
+            model.ActiveSite.ShouldBe(BooruSite.Hitomi);
+            model.ActiveSite.ApiKey.ShouldBeNull();
+            model.ActiveSite.UserId.ShouldBeNull();
+            model.SupportsRatings.ShouldBeFalse();
+            ContentRatings.GetSelection(model.ActiveSite).ShouldBe(ContentRatingFilter.All);
+            model.Sites.Count(site => site.Engine == BooruEngine.Hitomi).ShouldBe(1);
+
+            editor = await OpenEditorAsync(view, owner);
+            FindEditorControl<TextBox>(editor, "BooruAddressInput").Text = "www.hitomi.la";
+            Click(FindEditorControl<Button>(editor, "BooruSaveButton"));
+            FindEditorControl<TextBlock>(editor, "BooruEditorStatus").Text.ShouldNotBeNull().ShouldContain("Hitomi.la");
+            editor.Close();
+
+            Click(view.FindControl<Button>("ManageBooruButton").ShouldNotBeNull());
+            await UntilAsync(() => owner.OwnedWindows.Count == 1);
+            Click(FindEditorControl<Button>(owner.OwnedWindows.Single(), "BooruRemoveButton"));
+            await UntilAsync(() => model.ActiveSite == BooruSite.Safebooru && !model.IsLoading);
+            model.Sites.ShouldNotContain(BooruSite.Hitomi);
+        }
+        finally
+        {
+            foreach (var child in owner.OwnedWindows.ToArray()) child.Close();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("nhentai.net", null)]
+    [InlineData("www.nhentai.net", "fixture-optional-api-key")]
+    public async Task Nhentai_is_optional_and_accepts_an_api_key_without_a_user_id(string domain, string? apiKey)
+    {
+        using var fixture = new EditorFixture(BooruEngine.Dapi);
+        var model = fixture.CreateModel();
+        var view = new MainView { DataContext = model };
+        var owner = new Window { Width = 1100, Height = 760, Content = view };
+        owner.Show();
+        try
+        {
+            model.Sites.ShouldNotContain(BooruSite.Nhentai);
+            var editor = await OpenEditorAsync(view, owner);
+            var address = FindEditorControl<TextBox>(editor, "BooruAddressInput");
+            address.Text = "https://previous.example/";
+            FindEditorControl<TextBox>(editor, "BooruUserInput").Text = "previous-user";
+            FindEditorControl<TextBox>(editor, "BooruKeyInput").Text = "previous-key";
+            FindEditorControl<TextBox>(editor, "BooruCombinedInput").Text = "&api_key=previous-key&user_id=previous-user";
+            address.Text = domain;
+            Dispatcher.UIThread.RunJobs();
+            var notice = FindEditorControl<TextBlock>(editor, "NozomiContentNotice");
+            notice.IsVisible.ShouldBeTrue();
+            notice.Text.ShouldNotBeNull().ShouldContain("nhentai.net");
+            FindEditorControl<TextBox>(editor, "BooruUserInput").IsVisible.ShouldBeFalse();
+            FindEditorControl<TextBox>(editor, "BooruUserInput").Text.ShouldBeNullOrEmpty();
+            FindEditorControl<TextBox>(editor, "BooruCombinedInput").Text.ShouldBeNullOrEmpty();
+            var key = FindEditorControl<TextBox>(editor, "BooruKeyInput");
+            key.Text.ShouldBeNullOrEmpty();
+            key.Text = apiKey;
+            FindEditorControl<Expander>(editor, "BooruAuthenticationOptions").IsVisible.ShouldBeTrue();
+            FindEditorControl<Expander>(editor, "BooruApiOptions").IsVisible.ShouldBeFalse();
+            FindEditorControl<Button>(editor, "BooruTestButton").IsVisible.ShouldBeTrue();
+            fixture.Transport.Requests.ShouldBeEmpty();
+
+            Click(FindEditorControl<Button>(editor, "BooruSaveButton"));
+            await UntilAsync(() => model.ActiveSite.Engine == BooruEngine.Nhentai && !model.IsLoading);
+            model.ActiveSite.Id.ShouldBe(BooruSite.Nhentai.Id);
+            model.ActiveSite.UserId.ShouldBeNull();
+            model.ActiveSite.ApiKey.ShouldBe(apiKey);
+            model.SupportsRatings.ShouldBeFalse();
+            ContentRatings.GetSelection(model.ActiveSite).ShouldBe(ContentRatingFilter.All);
+
+            Click(view.FindControl<Button>("ManageBooruButton").ShouldNotBeNull());
+            await UntilAsync(() => owner.OwnedWindows.Count == 1);
+            editor = owner.OwnedWindows.Single();
+            FindEditorControl<TextBox>(editor, "BooruKeyInput").Text.ShouldBe(apiKey);
+            FindEditorControl<TextBox>(editor, "BooruUserInput").IsVisible.ShouldBeFalse();
+        }
+        finally
+        {
+            foreach (var child in owner.OwnedWindows.ToArray()) child.Close();
+            owner.Close();
+        }
+    }
+
     private static T FindEditorControl<T>(Window editor, string name) where T : Control =>
         editor.GetLogicalDescendants().OfType<T>().Single(control => control.Name == name);
 

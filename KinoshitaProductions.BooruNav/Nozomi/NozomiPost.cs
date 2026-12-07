@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using KinoshitaProductions.BooruNav.Boorus;
 
 namespace KinoshitaProductions.BooruNav.Nozomi;
@@ -13,6 +14,8 @@ public sealed record NozomiMedia(Uri ThumbnailUrl, Uri PreviewUrl, Uri MediaUrl,
 
 public sealed record NozomiPost(uint Id, IReadOnlyList<NozomiMedia> MediaItems, IReadOnlyList<string> Tags)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NeedsAlbumDetails { get; init; }
     public string SiteId { get; init; } = "https://nozomi.la/";
     public Uri? SourcePage { get; init; }
     public ContentRating Rating { get; init; } = ContentRating.Unknown;

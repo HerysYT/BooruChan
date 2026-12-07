@@ -174,17 +174,21 @@ public partial class MainView
         var detectedAddress = original?.BaseUri;
         var detection = original is null ? null : new BooruApiDetection(original.Engine, original.Id == model.ActiveSite.Id && model.RequiresCredentials);
 
-        bool IsNozomiAddress() =>
-            BooruSite.TryParseBaseUri(address.Text ?? "", out var uri) && uri == BooruSite.Nozomi.BaseUri;
-
-        BooruEngine? SelectedEngine() => IsNozomiAddress()
-            ? BooruEngine.Nozomi
-            : kind.SelectedIndex switch
+        BooruEngine? SelectedEngine()
+        {
+            if (BooruSite.TryParseBaseUri(address.Text ?? "", out var uri))
+            {
+                if (uri == BooruSite.Nozomi.BaseUri) return BooruEngine.Nozomi;
+                if (uri == BooruSite.Hitomi.BaseUri) return BooruEngine.Hitomi;
+                if (uri == BooruSite.Nhentai.BaseUri) return BooruEngine.Nhentai;
+            }
+            return kind.SelectedIndex switch
             {
                 1 => BooruEngine.Dapi,
                 2 => BooruEngine.Danbooru,
                 _ => detection?.Engine
             };
+        }
 
         void UpdateRatings(BooruEngine? engine, Uri? uri)
         {
@@ -243,8 +247,9 @@ public partial class MainView
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         var credentialAddress = original?.BaseUri;
         kind.SelectionChanged += (_, _) => UpdateEngineFields();
-        address.TextChanged += (_, _) =>
+        address.PropertyChanged += (_, change) =>
         {
+            if (change.Property != TextBox.TextProperty) return;
             status.Text = null;
             var hasAddress = BooruSite.TryParseBaseUri(address.Text ?? "", out var uri);
             if (hasAddress)
@@ -262,11 +267,24 @@ public partial class MainView
         void UpdateEngineFields()
         {
             var configured = SelectedEngine();
-            var isNozomi = configured == BooruEngine.Nozomi;
-            nozomiNotice.IsVisible = isNozomi;
-            apiOptions.IsVisible = !isDefault && !isNozomi;
-            authentication.IsVisible = !isNozomi;
-            test.IsVisible = !isNozomi;
+            var isGallery = configured is BooruEngine.Nozomi or BooruEngine.Hitomi or BooruEngine.Nhentai;
+            var isNhentai = configured == BooruEngine.Nhentai;
+            nozomiNotice.IsVisible = isGallery;
+            nozomiNotice.Text = text.Get(configured switch
+            {
+                BooruEngine.Hitomi => "Booru_HitomiContentNotice",
+                BooruEngine.Nhentai => "Booru_NhentaiContentNotice",
+                _ => "Booru_NozomiContentNotice"
+            });
+            apiOptions.IsVisible = !isDefault && !isGallery;
+            authentication.IsVisible = !isGallery || isNhentai;
+            test.IsVisible = !isGallery || isNhentai;
+            userLabel.IsVisible = identity.IsVisible = !isNhentai;
+            if (isNhentai)
+            {
+                identity.Text = null;
+                combined.Text = null;
+            }
             var engineLabel = configured switch
             {
                 BooruEngine.Dapi => "DAPI",
@@ -371,10 +389,19 @@ public partial class MainView
                 apiOptions.IsExpanded = true;
                 return null;
             }
-            if (engine == BooruEngine.Nozomi)
+            if (engine is BooruEngine.Nozomi or BooruEngine.Hitomi or BooruEngine.Nhentai)
             {
-                var nozomiName = name.Text?.Trim();
-                return string.IsNullOrEmpty(nozomiName) ? BooruSite.Nozomi : BooruSite.Nozomi with { Name = nozomiName };
+                var gallery = engine switch
+                {
+                    BooruEngine.Hitomi => BooruSite.Hitomi,
+                    BooruEngine.Nhentai => BooruSite.Nhentai,
+                    _ => BooruSite.Nozomi
+                };
+                var galleryName = name.Text?.Trim();
+                var namedGallery = string.IsNullOrEmpty(galleryName) ? gallery : gallery with { Name = galleryName };
+                return engine == BooruEngine.Nhentai
+                    ? namedGallery with { ApiKey = string.IsNullOrWhiteSpace(key.Text) ? null : key.Text.Trim() }
+                    : namedGallery;
             }
             if (!string.IsNullOrWhiteSpace(combined.Text))
             {

@@ -2,7 +2,7 @@
 
 <img src="KinoshitaProductions.BooruNav/Assets/BooruChan.png" width="96" alt="Ícone do Booruちゃん">
 
-Cliente de galerias booru para Windows e Android, com busca por tags, favoritos locais, importação/exportação e suporte a DAPI, Danbooru e Nozomi.
+Cliente de galerias booru para Windows e Android, com busca por tags, favoritos locais, importação/exportação e suporte a DAPI, Danbooru, Nozomi, Hitomi e nhentai.
 
 Fork de [KinoshitaProductions.BooruNav.NET](https://github.com/KinoshitaProductions/KinoshitaProductions.BooruNav.NET), baseado no commit `d1f281f` da branch `0-initial-work`.
 
@@ -14,6 +14,10 @@ Fork de [KinoshitaProductions.BooruNav.NET](https://github.com/KinoshitaProducti
 A galeria abre no Safebooru na primeira execução. O seletor mantém as tags da busca ao trocar de booru. Use o **X** no campo para limpar as tags. No Windows, use **Ctrl+Z** para desfazer. Role até perto do fim da galeria para carregar mais posts automaticamente. Use sublinhado dentro de tags compostas, como `round_glasses`, e separe tags diferentes com espaços.
 
 O Nozomi é opcional. Para ativá-lo, informe `nozomi.la` em **Adicionar booru** e salve. Esse site pode exibir conteúdo adulto e não oferece filtro de classificação no app.
+
+Para adicionar o Hitomi, informe `hitomi.la` em **Adicionar booru** e salve. A galeria mostra uma capa por álbum. Abra a capa e use as setas de mídia para passar pelas páginas. A busca aceita termos, filtros como `language:english` e links de álbuns do Hitomi. A fonte é opcional, pode exibir conteúdo adulto e não oferece filtro de classificação no app.
+
+Para usar o nhentai, adicione `nhentai.net`. A grade mostra as capas e as páginas só são consultadas quando você abre um álbum. A busca aceita os termos da API, IDs e links de álbum. Se você tiver uma chave da API v2, pode guardá-la em **Credenciais da API**. A fonte é opcional, exibe conteúdo adulto e não oferece filtro de classificação no app.
 
 Na prévia, abra **Tags** pelo ícone no canto superior direito. Cada toque alterna entre incluir a tag na busca (**+**), bloqueá-la no booru do post (**−**) e deixá-la neutra (**○**). Marque quantas quiser e use o botão de confirmação ou volte para aplicar as mudanças e atualizar a galeria. As cores indicam o tipo de tag. Artistas aparecem primeiro, seguidos pelos metadados. As demais tags ficam em ordem alfabética.
 

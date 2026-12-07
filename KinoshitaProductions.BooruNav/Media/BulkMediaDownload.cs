@@ -17,21 +17,24 @@ public enum BulkDownloadOutcome { Saved, Skipped }
 public static class BulkMediaDownload
 {
     public static async IAsyncEnumerable<BulkMediaItem> FromPosts(IEnumerable<NozomiPost> posts,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default,
+        Func<NozomiPost, CancellationToken, Task<NozomiPost>>? loadAlbum = null)
     {
         ArgumentNullException.ThrowIfNull(posts);
-        await Task.CompletedTask;
         var seen = new HashSet<(string Site, uint Id)>();
-        foreach (var item in ExpandPosts(posts, seen, cancellationToken))
+        await foreach (var item in ExpandPosts(posts, seen, loadAlbum, cancellationToken).ConfigureAwait(false))
             yield return item;
     }
 
     public static async IAsyncEnumerable<BulkMediaItem> FromSearch(
         Func<int, CancellationToken, Task<NozomiPage>> fetchPage,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default, DownloadRetry? retry = null)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default, DownloadRetry? retry = null,
+        Func<NozomiPost, CancellationToken, Task<NozomiPost>>? loadAlbum = null)
     {
         ArgumentNullException.ThrowIfNull(fetchPage);
         retry ??= new DownloadRetry();
+        Func<NozomiPost, CancellationToken, Task<NozomiPost>>? resolveAlbum = loadAlbum is null ? null :
+            (NozomiPost post, CancellationToken token) => retry.ExecuteAsync(next => loadAlbum(post, next), token);
         var seen = new HashSet<(string Site, uint Id)>();
         var offset = 0;
         while (true)
@@ -43,7 +46,7 @@ public static class BulkMediaDownload
                 throw new InvalidDataException("O site não avançou para a próxima página. O lote foi interrompido.");
 
             var previousCount = seen.Count;
-            foreach (var item in ExpandPosts(page.Posts, seen, cancellationToken))
+            await foreach (var item in ExpandPosts(page.Posts, seen, resolveAlbum, cancellationToken).ConfigureAwait(false))
                 yield return item;
 
             if (!page.HasMore)
@@ -100,14 +103,19 @@ public static class BulkMediaDownload
         return result;
     }
 
-    private static IEnumerable<BulkMediaItem> ExpandPosts(IEnumerable<NozomiPost> posts,
-        HashSet<(string Site, uint Id)> seen, CancellationToken token)
+    private static async IAsyncEnumerable<BulkMediaItem> ExpandPosts(IEnumerable<NozomiPost> posts,
+        HashSet<(string Site, uint Id)> seen, Func<NozomiPost, CancellationToken, Task<NozomiPost>>? loadAlbum,
+        [EnumeratorCancellation] CancellationToken token)
     {
-        foreach (var post in posts)
+        foreach (var result in posts)
         {
             token.ThrowIfCancellationRequested();
-            if (!seen.Add((post.SiteId, post.Id)))
+            if (!seen.Add((result.SiteId, result.Id)))
                 continue;
+            var post = result.NeedsAlbumDetails
+                ? await (loadAlbum ?? throw new InvalidDataException("As páginas do álbum ainda não foram carregadas."))
+                    (result, token).ConfigureAwait(false)
+                : result;
             for (var index = 0; index < post.MediaItems.Count; index++)
             {
                 token.ThrowIfCancellationRequested();

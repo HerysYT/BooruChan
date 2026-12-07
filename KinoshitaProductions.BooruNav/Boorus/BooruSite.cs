@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace KinoshitaProductions.BooruNav.Boorus;
 
-public enum BooruEngine { Nozomi, Dapi, Danbooru }
+public enum BooruEngine { Nozomi, Dapi, Danbooru, Hitomi, Nhentai }
 
 public sealed record BooruSite(string Name, Uri BaseUri, BooruEngine Engine, string? UserId = null, string? ApiKey = null)
 {
@@ -16,6 +16,8 @@ public sealed record BooruSite(string Name, Uri BaseUri, BooruEngine Engine, str
     public static BooruSite Safebooru { get; } = new("Safebooru", new Uri("https://safebooru.org/"), BooruEngine.Dapi);
     public static BooruSite Gelbooru { get; } = new("Gelbooru", new Uri("https://gelbooru.com/"), BooruEngine.Dapi);
     public static BooruSite Nozomi { get; } = new("Nozomi.la", new Uri("https://nozomi.la/"), BooruEngine.Nozomi);
+    public static BooruSite Hitomi { get; } = new("Hitomi.la", new Uri("https://hitomi.la/"), BooruEngine.Hitomi);
+    public static BooruSite Nhentai { get; } = new("nhentai.net", new Uri("https://nhentai.net/"), BooruEngine.Nhentai);
     public static IReadOnlyList<BooruSite> Defaults { get; } = Array.AsReadOnly(new[] { Safebooru, Gelbooru });
 
     public static bool IsDefault(string id) => Defaults.Any(site => site.Id == id);
@@ -33,6 +35,13 @@ public sealed record BooruSite(string Name, Uri BaseUri, BooruEngine Engine, str
             return false;
         }
         uri = new Uri(candidate.AbsoluteUri.TrimEnd('/') + '/');
+        if (candidate.IsDefaultPort && candidate.AbsolutePath == "/")
+        {
+            if (candidate.Host is "hitomi.la" or "www.hitomi.la")
+                uri = Hitomi.BaseUri;
+            else if (candidate.Host is "nhentai.net" or "www.nhentai.net")
+                uri = Nhentai.BaseUri;
+        }
         return true;
     }
 }

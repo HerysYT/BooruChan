@@ -33,7 +33,7 @@ public sealed class BooruTagClient(HttpClient client)
         ArgumentNullException.ThrowIfNull(site);
         prefix = Normalize(prefix);
         suggestions = Array.Empty<TagSuggestion>();
-        if (!ValidPrefix(prefix))
+        if (!ValidPrefix(prefix) || site.Engine is BooruEngine.Hitomi or BooruEngine.Nhentai)
             return true;
         CacheEntry? entry;
         bool complete;

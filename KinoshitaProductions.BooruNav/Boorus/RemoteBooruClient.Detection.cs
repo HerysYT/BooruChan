@@ -25,12 +25,11 @@ public sealed partial class RemoteBooruClient
         if (!address.IsAbsoluteUri || !BooruSite.TryParseBaseUri(address.AbsoluteUri, out var baseUri))
             throw new ArgumentException("Use a valid HTTPS booru address.", nameof(address));
         token.ThrowIfCancellationRequested();
-        if (baseUri == BooruSite.Nozomi.BaseUri)
-            return new BooruApiDetection(BooruEngine.Nozomi, false);
-        if (baseUri == BooruSite.Hitomi.BaseUri)
-            return new BooruApiDetection(BooruEngine.Hitomi, false);
-        if (baseUri == BooruSite.Nhentai.BaseUri)
-            return new BooruApiDetection(BooruEngine.Nhentai, false);
+        var known = BooruSite.KnownFor(baseUri);
+        if (known == BooruSite.Rule34)
+            return new BooruApiDetection(BooruEngine.Dapi, true);
+        if (known?.Engine is BooruEngine.Nozomi or BooruEngine.Hitomi or BooruEngine.Nhentai or BooruEngine.E621 or BooruEngine.Moebooru)
+            return new BooruApiDetection(known.Engine, false);
 
         var engines = baseUri.Host.EndsWith(".donmai.us", StringComparison.OrdinalIgnoreCase)
             ? new[] { BooruEngine.Danbooru, BooruEngine.Dapi }

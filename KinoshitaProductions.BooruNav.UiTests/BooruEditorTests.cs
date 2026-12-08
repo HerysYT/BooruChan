@@ -292,6 +292,43 @@ public class BooruEditorTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task Known_boorus_are_available_as_presets_without_activating_them()
+    {
+        using var fixture = new EditorFixture(BooruEngine.Dapi);
+        var model = fixture.CreateModel();
+        var view = new MainView { DataContext = model };
+        var owner = new Window { Width = 950, Height = 740, Content = view };
+        owner.Show();
+        try
+        {
+            model.Sites.ShouldNotContain(BooruSite.E621);
+            model.Sites.ShouldNotContain(BooruSite.Rule34);
+            var editor = await OpenEditorAsync(view, owner);
+            var presets = FindEditorControl<ComboBox>(editor, "BooruPresetInput");
+            var offered = presets.ItemsSource!.Cast<BooruSite>().ToArray();
+            offered.ShouldContain(BooruSite.E926);
+            offered.ShouldContain(BooruSite.Yandere);
+
+            presets.SelectedItem = BooruSite.E621;
+            FindEditorControl<TextBox>(editor, "BooruAddressInput").Text.ShouldBe("e621.net");
+            FindEditorControl<KinoshitaProductions.BooruNav.Controls.RatingPicker>(editor, "BooruRatingInput")
+                .Selection.ShouldBe(ContentRatingFilter.Safe);
+            FindEditorControl<Expander>(editor, "BooruApiOptions").IsVisible.ShouldBeFalse();
+
+            presets.SelectedItem = BooruSite.Rule34;
+            FindEditorControl<TextBox>(editor, "BooruAddressInput").Text.ShouldBe("rule34.xxx");
+            FindEditorControl<Expander>(editor, "BooruAuthenticationOptions").IsExpanded.ShouldBeTrue();
+            FindEditorControl<TextBlock>(editor, "NozomiContentNotice").Text.ShouldNotBeNull().ShouldContain("Rule34");
+            fixture.Transport.Requests.ShouldBeEmpty();
+        }
+        finally
+        {
+            foreach (var child in owner.OwnedWindows.ToArray()) child.Close();
+            owner.Close();
+        }
+    }
+
     private static T FindEditorControl<T>(Window editor, string name) where T : Control =>
         editor.GetLogicalDescendants().OfType<T>().Single(control => control.Name == name);
 

@@ -151,6 +151,25 @@ public partial class MainView
             Name = "BooruEngineInput", ItemsSource = new[] { text.Get("Booru_ApiAuto"), text.Get("Booru_Dapi"), "Danbooru" },
             SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch
         };
+        if (original is null)
+        {
+            var sources = BooruSite.Optional.Where(site => !model.Sites.Any(existing =>
+                (BooruSite.KnownFor(existing.BaseUri)?.Id ?? existing.Id) == site.Id)).ToArray();
+            if (sources.Length > 0)
+            {
+                var presets = new ComboBox
+                {
+                    Name = "BooruPresetInput", ItemsSource = sources, HorizontalAlignment = HorizontalAlignment.Stretch,
+                    PlaceholderText = text.Get("Booru_PresetPlaceholder")
+                };
+                presets.SelectionChanged += (_, _) =>
+                {
+                    if (presets.SelectedItem is BooruSite chosen)
+                        address.Text = chosen.BaseUri.Host;
+                };
+                AddField(fields, text.Get("Booru_CompatibleSources"), presets);
+            }
+        }
         AddField(fields, text.Get("Booru_Address"), address);
         AddField(fields, text.Get("Booru_NameOptional"), name);
         AutomationProperties.SetName(kind, text.Get("Booru_Engine"));
@@ -171,17 +190,23 @@ public partial class MainView
         AutomationProperties.SetLiveSetting(nozomiNotice, AutomationLiveSetting.Polite);
         fields.Children.Add(nozomiNotice);
         var availableRatings = ContentRatingFilter.None;
+        Uri? ratingsAddress = null;
         var detectedAddress = original?.BaseUri;
         var detection = original is null ? null : new BooruApiDetection(original.Engine, original.Id == model.ActiveSite.Id && model.RequiresCredentials);
 
+        bool TryReadAddress(out Uri uri)
+        {
+            if (!BooruSite.TryParseBaseUri(address.Text ?? "", out uri))
+                return false;
+            if (original?.BaseUri != uri && BooruSite.KnownFor(uri) is { } preset && !BooruSite.IsDefault(preset.Id))
+                uri = preset.BaseUri;
+            return true;
+        }
+
         BooruEngine? SelectedEngine()
         {
-            if (BooruSite.TryParseBaseUri(address.Text ?? "", out var uri))
-            {
-                if (uri == BooruSite.Nozomi.BaseUri) return BooruEngine.Nozomi;
-                if (uri == BooruSite.Hitomi.BaseUri) return BooruEngine.Hitomi;
-                if (uri == BooruSite.Nhentai.BaseUri) return BooruEngine.Nhentai;
-            }
+            if (TryReadAddress(out var uri) && BooruSite.KnownFor(uri) is { } preset && !BooruSite.IsDefault(preset.Id))
+                return preset.Engine;
             return kind.SelectedIndex switch
             {
                 1 => BooruEngine.Dapi,
@@ -197,10 +222,12 @@ public partial class MainView
                 ratingField.IsVisible = false;
                 return;
             }
+            var preset = BooruSite.KnownFor(uri);
             var available = ContentRatings.Available(new BooruSite("", uri, known));
-            var selected = availableRatings == ContentRatingFilter.None
-                ? original is null ? available : ContentRatings.GetSelection(original)
+            var selected = ratingsAddress != uri || availableRatings == ContentRatingFilter.None
+                ? ContentRatings.GetSelection(original?.BaseUri == uri ? original : preset ?? new BooruSite("", uri, known))
                 : rating.Selection == availableRatings ? available : rating.Selection & available;
+            ratingsAddress = uri;
             availableRatings = available;
             rating.SetState(available, selected);
             ratingField.IsVisible = available != ContentRatingFilter.None;
@@ -225,7 +252,12 @@ public partial class MainView
         var getKey = new Button { Content = text.Get("Booru_GelbooruAccount") };
         getKey.Click += async (_, _) =>
         {
-            try { await topLevel.Launcher.LaunchUriAsync(new Uri("https://gelbooru.com/index.php?page=account&s=options")); }
+            if (!TryReadAddress(out var uri))
+                return;
+            var site = BooruSite.KnownFor(uri);
+            if (site != BooruSite.Gelbooru && site != BooruSite.Rule34)
+                return;
+            try { await topLevel.Launcher.LaunchUriAsync(new Uri(site.BaseUri, "index.php?page=account&s=options")); }
             catch (Exception) { }
         };
         credentials.Children.Add(getKey);
@@ -251,7 +283,7 @@ public partial class MainView
         {
             if (change.Property != TextBox.TextProperty) return;
             status.Text = null;
-            var hasAddress = BooruSite.TryParseBaseUri(address.Text ?? "", out var uri);
+            var hasAddress = TryReadAddress(out var uri);
             if (hasAddress)
                 ClearPreviousCredentials(uri);
             if (detectedAddress != uri)
@@ -269,15 +301,24 @@ public partial class MainView
             var configured = SelectedEngine();
             var isGallery = configured is BooruEngine.Nozomi or BooruEngine.Hitomi or BooruEngine.Nhentai;
             var isNhentai = configured == BooruEngine.Nhentai;
-            nozomiNotice.IsVisible = isGallery;
-            nozomiNotice.Text = text.Get(configured switch
+            var hasAddress = TryReadAddress(out var uri);
+            var preset = hasAddress ? BooruSite.KnownFor(uri) : null;
+            var isRule34 = preset == BooruSite.Rule34;
+            var notice = configured switch
             {
+                BooruEngine.Nozomi => "Booru_NozomiContentNotice",
                 BooruEngine.Hitomi => "Booru_HitomiContentNotice",
                 BooruEngine.Nhentai => "Booru_NhentaiContentNotice",
-                _ => "Booru_NozomiContentNotice"
-            });
-            apiOptions.IsVisible = !isDefault && !isGallery;
-            authentication.IsVisible = !isGallery || isNhentai;
+                _ when isRule34 => "Booru_Rule34Notice",
+                _ when preset?.VisibleRatings == ContentRatingFilter.Safe => "Booru_OptionalAdultNotice",
+                _ => null
+            };
+            nozomiNotice.IsVisible = notice is not null;
+            nozomiNotice.Text = notice is null ? null : text.Get(notice);
+            apiOptions.IsVisible = !isDefault && !isGallery && preset is null;
+            authentication.IsVisible = (!isGallery || isNhentai) && configured != BooruEngine.Moebooru;
+            if (isRule34 && string.IsNullOrWhiteSpace(key.Text))
+                authentication.IsExpanded = true;
             test.IsVisible = !isGallery || isNhentai;
             userLabel.IsVisible = identity.IsVisible = !isNhentai;
             if (isNhentai)
@@ -295,13 +336,13 @@ public partial class MainView
             userLabel.Text = text.Get(configured switch
             {
                 BooruEngine.Dapi => "Booru_UserId",
-                BooruEngine.Danbooru => "Booru_Login",
+                BooruEngine.Danbooru or BooruEngine.E621 => "Booru_Login",
                 _ => "Booru_UserOrId"
             });
             AutomationProperties.SetName(identity, userLabel.Text);
             combinedFields.IsVisible = configured is null or BooruEngine.Dapi;
-            var hasAddress = BooruSite.TryParseBaseUri(address.Text ?? "", out var uri);
-            getKey.IsVisible = hasAddress && uri == BooruSite.Gelbooru.BaseUri;
+            getKey.IsVisible = isRule34 || preset == BooruSite.Gelbooru;
+            getKey.Content = text.Get(isRule34 ? "Booru_Rule34Account" : "Booru_GelbooruAccount");
             UpdateRatings(configured, hasAddress ? uri : null);
             ResizeEditor();
         }
@@ -354,12 +395,14 @@ public partial class MainView
 
         async Task<BooruSite?> EditedSiteAsync(CancellationToken token)
         {
-            if (!BooruSite.TryParseBaseUri(address.Text ?? "", out var uri))
+            if (!TryReadAddress(out var uri))
             {
                 status.Text = text.Get("Booru_InvalidSite");
                 return null;
             }
-            if (model.Sites.FirstOrDefault(item => item.Id == uri.AbsoluteUri && item.Id != original?.Id) is { } existing)
+            var preset = BooruSite.KnownFor(uri);
+            if (model.Sites.FirstOrDefault(item => item.Id != original?.Id &&
+                (BooruSite.KnownFor(item.BaseUri)?.Id ?? item.Id) == (preset?.Id ?? uri.AbsoluteUri)) is { } existing)
             {
                 status.Text = string.Format(text.CurrentLanguage, text.Get("Booru_Duplicate"), existing.Name);
                 return null;
@@ -423,8 +466,8 @@ public partial class MainView
                 key.Text = importedKey;
                 combined.Text = null;
             }
-            var userId = identity.Text?.Trim();
-            var apiKey = key.Text?.Trim();
+            var userId = engine == BooruEngine.Moebooru ? null : identity.Text?.Trim();
+            var apiKey = engine == BooruEngine.Moebooru ? null : key.Text?.Trim();
             if (string.IsNullOrEmpty(userId) != string.IsNullOrEmpty(apiKey))
             {
                 status.Text = text.Get("Booru_BothCredentials");
@@ -433,7 +476,7 @@ public partial class MainView
             }
             var siteName = name.Text?.Trim();
             if (string.IsNullOrEmpty(siteName))
-                siteName = uri.IdnHost[..Math.Min(uri.IdnHost.Length, 54)];
+                siteName = preset?.Name ?? uri.IdnHost[..Math.Min(uri.IdnHost.Length, 54)];
             return new BooruSite(siteName, uri, engine,
                 string.IsNullOrEmpty(userId) ? null : userId, string.IsNullOrEmpty(apiKey) ? null : apiKey)
             {

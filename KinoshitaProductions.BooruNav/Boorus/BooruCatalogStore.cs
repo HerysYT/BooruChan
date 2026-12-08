@@ -118,7 +118,10 @@ public sealed class BooruCatalogStore
                 { Rating = ReadRating(site.Rating), VisibleRatings = ReadVisibleRatings(site.VisibleRatings) }).ToArray();
             var state = new BooruCatalogState(document.SelectedId, sites);
             Validate(state);
-            return state;
+            // Keep existing IDs for saved selections, favorites and credentials while updating known API engines.
+            return state with { SavedSites = sites.Select(site => BooruSite.KnownFor(site.BaseUri) is { } known &&
+                (known.Engine is BooruEngine.E621 or BooruEngine.Moebooru || known == BooruSite.Rule34)
+                ? site with { Engine = known.Engine } : site).ToArray() };
         }
     }
 

@@ -334,4 +334,9 @@
   <data name="Booru_NhentaiContentNotice" xml:space="preserve"><value>nhentai.net puede mostrar contenido para adultos. El filtro por clasificación no está disponible en esta app. Selecciona una portada para abrir las páginas del álbum. Puedes introducir una clave de API opcional en Credenciales de la API.</value></data>
   <data name="Album_Loading" xml:space="preserve"><value>Cargando páginas del álbum…</value></data>
   <data name="Album_LoadFailed" xml:space="preserve"><value>No se pudieron cargar las páginas del álbum. Inténtalo de nuevo.</value></data>
+  <data name="Booru_CompatibleSources" xml:space="preserve"><value>Fuentes compatibles</value></data>
+  <data name="Booru_PresetPlaceholder" xml:space="preserve"><value>Elige una fuente o escribe la dirección abajo</value></data>
+  <data name="Booru_OptionalAdultNotice" xml:space="preserve"><value>Esta fuente opcional puede mostrar contenido para adultos. El filtro inicial muestra publicaciones de la categoría General.</value></data>
+  <data name="Booru_Rule34Notice" xml:space="preserve"><value>Rule34 puede mostrar contenido para adultos. Introduce el ID de usuario y la clave API de tu cuenta de Rule34.</value></data>
+  <data name="Booru_Rule34Account" xml:space="preserve"><value>Abrir opciones de la cuenta de Rule34</value></data>
 </root>

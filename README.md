@@ -2,7 +2,7 @@
 
 <img src="KinoshitaProductions.BooruNav/Assets/BooruChan.png" width="96" alt="Ícone do Booruちゃん">
 
-Cliente de galerias booru para Windows e Android, com busca por tags, favoritos locais, importação/exportação e suporte a DAPI, Danbooru, Nozomi, Hitomi e nhentai.
+Cliente de galerias booru para Windows e Android, com busca por tags, favoritos locais, importação/exportação e suporte a DAPI, Danbooru, e621/e926, Moebooru e fontes de álbuns.
 
 Fork de [KinoshitaProductions.BooruNav.NET](https://github.com/KinoshitaProductions/KinoshitaProductions.BooruNav.NET), baseado no commit `d1f281f` da branch `0-initial-work`.
 
@@ -12,6 +12,24 @@ Fork de [KinoshitaProductions.BooruNav.NET](https://github.com/KinoshitaProducti
 - **Android 12 ou mais recente**. Instale o APK. O pacote de teste usa assinatura de desenvolvimento. Vídeos tocam dentro do app. A opção de abrir a imagem original usa o navegador.
 
 A galeria abre no Safebooru na primeira execução. O seletor mantém as tags da busca ao trocar de booru. Use o **X** no campo para limpar as tags. No Windows, use **Ctrl+Z** para desfazer. Role até perto do fim da galeria para carregar mais posts automaticamente. Use sublinhado dentro de tags compostas, como `round_glasses`, e separe tags diferentes com espaços.
+
+### Sites compatíveis
+
+O menu **+ → Fontes compatíveis** oferece atalhos para as fontes opcionais. Você também pode digitar o domínio de outros sites com API DAPI ou Danbooru compatível.
+
+| Site | Endereço | Acesso |
+| --- | --- | --- |
+| Safebooru | `safebooru.org` | Fonte inicial, consulta pública |
+| Gelbooru | `gelbooru.com` | Adicione o ID e a chave nas configurações se a API pedir credenciais |
+| Danbooru | `danbooru.donmai.us` | Consulta pública, com credenciais opcionais |
+| e621 | `e621.net` | Consulta pública, usuário e chave opcionais. Exibe somente Geral no cadastro inicial |
+| e926 | `e926.net` | Fonte com classificação Geral |
+| Rule34.xxx | `rule34.xxx` | Exige ID e chave da API. Aceita o trecho completo com os dois valores |
+| Yande.re | `yande.re` | Consulta pública. Exibe somente Geral no cadastro inicial |
+| Konachan | `konachan.net` e `konachan.com` | Consulta pública. A edição .net serve conteúdo classificado como Geral e a .com começa com o filtro Geral |
+| Nozomi, Hitomi e nhentai | `nozomi.la`, `hitomi.la`, `nhentai.net` | Opcionais. Veja abaixo |
+
+### Fontes de álbuns e Nozomi
 
 O Nozomi é opcional. Para ativá-lo, informe `nozomi.la` em **Adicionar booru** e salve. Esse site pode exibir conteúdo adulto e não oferece filtro de classificação no app.
 

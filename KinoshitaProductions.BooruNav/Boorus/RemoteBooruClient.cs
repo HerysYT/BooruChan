@@ -68,6 +68,10 @@ public sealed partial class RemoteBooruClient(HttpClient client)
             return await SearchNhentaiAsync(site, query, page, pageSize, postId, cancellationToken).ConfigureAwait(false);
         if (selection == ContentRatingFilter.None)
             return new NozomiPage([], page + 1, false, 0);
+        if (site.Engine == BooruEngine.E621)
+            return await SearchE621Async(site, query, page, pageSize, postId, selection, cancellationToken).ConfigureAwait(false);
+        if (site.Engine == BooruEngine.Moebooru)
+            return await SearchMoebooruAsync(site, query, page, pageSize, postId, selection, cancellationToken).ConfigureAwait(false);
         if (site.Engine is not (BooruEngine.Dapi or BooruEngine.Danbooru) ||
             !BooruSite.TryParseBaseUri(site.BaseUri.AbsoluteUri, out var baseUri))
             throw new ArgumentException("Configure uma URL HTTPS e um mecanismo de API compatível.", nameof(site));
@@ -77,8 +81,11 @@ public sealed partial class RemoteBooruClient(HttpClient client)
         bool allRatings = selection == ContentRatings.Available(site);
         bool hasUser = !string.IsNullOrWhiteSpace(site.UserId);
         bool hasKey = !string.IsNullOrWhiteSpace(site.ApiKey);
-        if (hasUser != hasKey)
+        bool isRule34 = site.Engine == BooruEngine.Dapi && BooruSite.KnownFor(baseUri) == BooruSite.Rule34;
+        if (hasUser != hasKey || (isRule34 && !hasKey))
             throw new BooruAuthenticationException();
+        if (isRule34)
+            baseUri = BooruSite.Rule34.BaseUri;
         var filteredQuery = postId is { } id && site.Engine == BooruEngine.Danbooru
             ? "id:" + id.ToString(CultureInfo.InvariantCulture)
             : ContentRatings.Apply(site, query, selection);
@@ -108,7 +115,8 @@ public sealed partial class RemoteBooruClient(HttpClient client)
         }
         string encodedQuery = string.Join("&", parameters.Select(parameter =>
             Uri.EscapeDataString(parameter.Key) + "=" + Uri.EscapeDataString(parameter.Value)));
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(baseUri, endpoint + "?" + encodedQuery));
+        var apiBase = isRule34 ? BooruSite.Rule34Api : baseUri;
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(apiBase, endpoint + "?" + encodedQuery));
         request.Headers.Accept.ParseAdd("application/json, application/xml;q=0.9, text/xml;q=0.8");
         request.Headers.UserAgent.ParseAdd(NozomiClient.UserAgent);
         request.Headers.Referrer = baseUri;

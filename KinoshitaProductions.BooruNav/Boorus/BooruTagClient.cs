@@ -33,7 +33,7 @@ public sealed class BooruTagClient(HttpClient client)
         ArgumentNullException.ThrowIfNull(site);
         prefix = Normalize(prefix);
         suggestions = Array.Empty<TagSuggestion>();
-        if (!ValidPrefix(prefix) || site.Engine is BooruEngine.Hitomi or BooruEngine.Nhentai)
+        if (!ValidPrefix(prefix) || site.Engine is BooruEngine.Hitomi or BooruEngine.Nhentai or BooruEngine.E621 or BooruEngine.Moebooru)
             return true;
         CacheEntry? entry;
         bool complete;
@@ -222,7 +222,11 @@ public sealed class BooruTagClient(HttpClient client)
             throw new ArgumentException("Mecanismo de sugestões incompatível.", nameof(site));
         }
         var query = string.Join("&", parameters.Select(item => Uri.EscapeDataString(item.Key) + "=" + Uri.EscapeDataString(item.Value)));
-        var request = Prepare(new Uri(site.BaseUri, endpoint + "?" + query), site.BaseUri);
+        var isRule34 = BooruSite.KnownFor(site.BaseUri) == BooruSite.Rule34;
+        if (isRule34 && !hasKey)
+            throw new BooruAuthenticationException();
+        var request = Prepare(new Uri(isRule34 ? BooruSite.Rule34Api : site.BaseUri, endpoint + "?" + query),
+            isRule34 ? BooruSite.Rule34.BaseUri : site.BaseUri);
         if (site.Engine == BooruEngine.Danbooru && hasUser)
         {
             if (site.UserId!.Contains(':'))

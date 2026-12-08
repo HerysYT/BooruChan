@@ -12,16 +12,18 @@ public enum ContentRatingFilter { None = 0, Safe = 1, Sensitive = 2, Questionabl
 public static class ContentRatings
 {
     private static readonly IReadOnlyList<ContentRating> Unclassified = Array.AsReadOnly(new[] { ContentRating.All });
+    private static readonly IReadOnlyList<ContentRating> SafeOnly =
+        Array.AsReadOnly(new[] { ContentRating.All, ContentRating.Safe });
     private static readonly IReadOnlyList<ContentRating> ThreeRatings = Array.AsReadOnly(new[]
         { ContentRating.All, ContentRating.Safe, ContentRating.Questionable, ContentRating.Explicit });
     private static readonly IReadOnlyList<ContentRating> FourRatings = Array.AsReadOnly(new[]
         { ContentRating.All, ContentRating.Safe, ContentRating.Sensitive, ContentRating.Questionable, ContentRating.Explicit });
 
     public static IReadOnlyList<ContentRating> Choices(BooruSite site) => site.Engine is BooruEngine.Nozomi or BooruEngine.Hitomi or BooruEngine.Nhentai
-        ? Unclassified : UsesFourRatings(site) ? FourRatings : ThreeRatings;
+        ? Unclassified : IsSafeOnly(site) ? SafeOnly : UsesFourRatings(site) ? FourRatings : ThreeRatings;
 
     public static ContentRatingFilter Available(BooruSite site) => site.Engine is BooruEngine.Nozomi or BooruEngine.Hitomi or BooruEngine.Nhentai
-        ? ContentRatingFilter.None : UsesFourRatings(site) ? ContentRatingFilter.All
+        ? ContentRatingFilter.None : IsSafeOnly(site) ? ContentRatingFilter.Safe : UsesFourRatings(site) ? ContentRatingFilter.All
         : ContentRatingFilter.Safe | ContentRatingFilter.Questionable | ContentRatingFilter.Explicit;
 
     public static ContentRatingFilter ToFilter(ContentRating rating) => rating switch
@@ -112,6 +114,9 @@ public static class ContentRatings
         return normalized.StartsWith("rating:", StringComparison.Ordinal) || normalized is
             "is:general" or "is:safe" or "is:sensitive" or "is:questionable" or "is:explicit" or "is:sfw" or "is:nsfw";
     }
+
+    private static bool IsSafeOnly(BooruSite site) =>
+        BooruSite.KnownFor(site.BaseUri) is { } known && (known == BooruSite.E926 || known == BooruSite.KonachanSafe);
 
     private static bool UsesFourRatings(BooruSite site) => site.Engine == BooruEngine.Danbooru ||
         IsSafebooru(site) || site.BaseUri.Host is "gelbooru.com" or "www.gelbooru.com";

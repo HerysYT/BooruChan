@@ -322,6 +322,41 @@ public sealed class RemoteBooruClientTests
         handler.Count.ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData("rule34.xxx")]
+    [InlineData("api.rule34.xxx")]
+    [InlineData("www.rule34.xxx")]
+    public async Task Rule34_keeps_site_identity_and_only_authenticates_against_its_api(string host)
+    {
+        using var handler = new FixtureHandler("""
+            [{"id":42,"file_url":"https://media.rule34.xxx/fixtures/image.png","rating":"safe","tags":"mountain day"}]
+            """);
+        using var http = new HttpClient(handler);
+        var client = new RemoteBooruClient(http);
+        var site = new BooruSite("Rule34 fixture", new Uri("https://" + host + "/"), BooruEngine.Dapi, "52", "test fixture key");
+
+        var detection = await client.DetectApiAsync(site.BaseUri, Token);
+        detection.ShouldBe(new BooruApiDetection(BooruEngine.Dapi, true));
+        handler.Count.ShouldBe(0);
+        var post = (await client.SearchAsync(site, "mountain", 1, 20, Token)).Posts.Single();
+        handler.Url!.Host.ShouldBe("api.rule34.xxx");
+        handler.Url.Query.ShouldContain("user_id=52");
+        handler.Url.Query.ShouldContain("api_key=test%20fixture%20key");
+        post.SiteId.ShouldBe(site.Id);
+        post.PostUrl.AbsoluteUri.ShouldBe("https://rule34.xxx/index.php?page=post&s=view&id=42");
+        KinoshitaProductions.BooruNav.Media.MediaRefererHandler.For(post.MediaUrl).ShouldBe(BooruSite.Rule34.BaseUri);
+    }
+
+    [Fact]
+    public async Task Rule34_requests_credentials_without_contacting_the_api()
+    {
+        using var handler = new FixtureHandler("[]");
+        using var http = new HttpClient(handler);
+        var client = new RemoteBooruClient(http);
+        await Should.ThrowAsync<BooruAuthenticationException>(() => client.SearchAsync(BooruSite.Rule34, "", 0, 20, Token));
+        handler.Count.ShouldBe(0);
+    }
+
     private sealed class FixtureHandler(string body, string contentType = "application/json") : HttpMessageHandler
     {
         public Uri? Url { get; private set; }

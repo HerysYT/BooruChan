@@ -24,6 +24,14 @@ public sealed partial class RemoteBooruClient
         var result = new Dictionary<string, TagCategory>(StringComparer.Ordinal);
         if (site.Engine != BooruEngine.Dapi || !BooruSite.TryParseBaseUri(site.Id, out var baseUri))
             return result;
+        var apiBase = baseUri;
+        if (BooruSite.KnownFor(baseUri) == BooruSite.Rule34)
+        {
+            if (string.IsNullOrWhiteSpace(site.UserId) || string.IsNullOrWhiteSpace(site.ApiKey))
+                return result;
+            apiBase = BooruSite.Rule34Api;
+            baseUri = BooruSite.Rule34.BaseUri;
+        }
         var names = tags.Where(tag => tag.Length is > 0 and <= 200 && !tag.Any(char.IsWhiteSpace))
             .Distinct(StringComparer.Ordinal).Take(500).ToArray();
         lock (_tagCacheLock)
@@ -51,7 +59,7 @@ public sealed partial class RemoteBooruClient
             if (!string.IsNullOrEmpty(site.UserId) && !string.IsNullOrEmpty(site.ApiKey))
                 parameters.AddRange([new("user_id", site.UserId), new("api_key", site.ApiKey)]);
             string query = string.Join("&", parameters.Select(pair => Uri.EscapeDataString(pair.Key) + "=" + Uri.EscapeDataString(pair.Value)));
-            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(baseUri, "index.php?" + query));
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(apiBase, "index.php?" + query));
             request.Headers.UserAgent.ParseAdd(NozomiClient.UserAgent);
             request.Headers.Referrer = baseUri;
             using var response = await SendAsync(request, deadline.Token).ConfigureAwait(false);

@@ -254,4 +254,9 @@
   <data name="Booru_NhentaiContentNotice" xml:space="preserve"><value>O nhentai.net pode exibir conteúdo adulto e não oferece filtro de classificação no app. Cada capa abre as páginas do álbum. A chave de API é opcional e pode ser informada em Credenciais da API.</value></data>
   <data name="Album_Loading" xml:space="preserve"><value>Carregando páginas do álbum…</value></data>
   <data name="Album_LoadFailed" xml:space="preserve"><value>Não foi possível carregar as páginas do álbum. Tente novamente.</value></data>
+  <data name="Booru_CompatibleSources" xml:space="preserve"><value>Fontes compatíveis</value></data>
+  <data name="Booru_PresetPlaceholder" xml:space="preserve"><value>Escolha uma fonte ou digite o endereço abaixo</value></data>
+  <data name="Booru_OptionalAdultNotice" xml:space="preserve"><value>Esta fonte opcional pode exibir conteúdo adulto. O filtro inicial mostra posts da categoria Geral.</value></data>
+  <data name="Booru_Rule34Notice" xml:space="preserve"><value>O Rule34 pode exibir conteúdo adulto. Informe o ID de usuário e a chave de API da sua conta Rule34.</value></data>
+  <data name="Booru_Rule34Account" xml:space="preserve"><value>Abrir opções da conta Rule34</value></data>
 </root>

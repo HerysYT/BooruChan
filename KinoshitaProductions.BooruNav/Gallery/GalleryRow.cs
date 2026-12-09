@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using KinoshitaProductions.BooruNav.Nozomi;
@@ -15,6 +16,9 @@ public sealed partial class GalleryTile(NozomiPost post) : ObservableObject
     public NozomiPost Post { get; } = post;
     public ImageRequest Image { get; } = new(post.ThumbnailUrl, post.PreviewUrl);
     public bool HasVideo { get; } = post.IsVideo;
+    public bool HasGif => !Post.IsVideo &&
+        (string.Equals(Post.MediaItems[0].Extension?.TrimStart('.'), "gif", StringComparison.OrdinalIgnoreCase) ||
+         Post.MediaUrl.AbsolutePath.EndsWith(".gif", StringComparison.OrdinalIgnoreCase));
 
     [ObservableProperty] private bool _isFavorite;
     [ObservableProperty] private bool _isSelected;

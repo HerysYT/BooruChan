@@ -25,7 +25,7 @@ jobs:
       - name: Install required Android SDK components
         run: dotnet build KinoshitaProductions.BooruNav.Android -t:InstallAndroidDependencies -f net10.0-android -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME" -p:AcceptAndroidSDKLicenses=True
       - name: Build standalone APK with test signature
-        run: dotnet build KinoshitaProductions.BooruNav.Android -c Release -t:SignAndroidPackage -p:AndroidPackageFormats=apk -p:AndroidKeyStore=false -p:RunAOTCompilation=false -p:AndroidEmbedAssembliesIntoApk=true
+        run: dotnet build KinoshitaProductions.BooruNav.Android -c Release "-t:Rebuild;SignAndroidPackage" -p:AndroidPackageFormats=apk -p:AndroidKeyStore=false -p:RunAOTCompilation=false -p:PublishTrimmed=false -p:EmbedAssembliesIntoApk=true
       - uses: actions/upload-artifact@v4
         with:
           name: BooruChan-Android-development

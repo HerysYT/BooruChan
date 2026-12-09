@@ -117,7 +117,6 @@ public sealed class RemoteImage : Panel
     private async Task LoadAsync(ImageLoader loader, ImageRequest request, CancellationTokenSource load)
     {
         var token = load.Token;
-        bool usingFallback = false;
         try
         {
             var pending = LoadPrimaryAsync(loader, request, token);
@@ -147,20 +146,13 @@ public sealed class RemoteImage : Panel
             }
             catch (Exception) when (!token.IsCancellationRequested && request.Fallback is { } fallback && fallback != request.Url)
             {
-                usingFallback = true;
                 if (ReferenceEquals(_load, load) && _image.Source is not null)
-                {
-                    _retry.IsVisible = true;
                     return;
-                }
                 result = (await loader.LoadAsync(fallback, 0, 0, DecodeSize, true, token), null);
             }
 
             using var animation = result.Animation;
             Display(result.Bitmap, load, token);
-            if (usingFallback && ReferenceEquals(_load, load) && !token.IsCancellationRequested)
-                _retry.IsVisible = true;
-
             if (animation is not null)
             {
                 while (!token.IsCancellationRequested)

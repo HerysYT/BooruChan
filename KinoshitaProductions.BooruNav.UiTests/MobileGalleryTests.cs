@@ -23,6 +23,77 @@ public class MobileGalleryTests
 {
     [AvaloniaTheory]
     [InlineData(320)]
+    [InlineData(900)]
+    public async Task Aspect_checkboxes_filter_loaded_results_and_restore_unknown_sizes(int width)
+    {
+        using var nozomi = new NozomiClient();
+        using var http = new HttpClient(new GalleryFixture(varySizes: true));
+        var model = new MainViewModel(nozomi, LocalizationService.Instance, remote: new RemoteBooruClient(http));
+        await model.SearchAsync();
+        var view = new MainView { DataContext = model };
+        view.Classes.Set("mobile", width < 600);
+        var window = new Window { Width = width, Height = 760, Content = view };
+        window.Show();
+        try
+        {
+            var filter = view.FindControl<Button>("RatingButton").ShouldNotBeNull();
+            Click(window, filter);
+            var flyout = filter.Flyout.ShouldBeOfType<Flyout>();
+            flyout.IsOpen.ShouldBeTrue();
+            var options = ((Control)flyout.Content!).GetLogicalDescendants().OfType<CheckBox>()
+                .Where(check => check.Name?.StartsWith("Aspect", StringComparison.Ordinal) == true)
+                .ToDictionary(check => check.Name!);
+            options.Count.ShouldBe(3);
+            options.Values.All(check => check.IsChecked == true).ShouldBeTrue();
+            foreach (var check in options.Values)
+                AssertReachable(check, view);
+
+            uint[] VisibleIds() => model.Rows.SelectMany(row => row.Tiles).Select(tile => tile.Post.Id).ToArray();
+            VisibleIds().ShouldBe([1u, 2u, 3u, 4u]);
+            Click(window, options["AspectLandscape"]);
+            model.AspectFilter.ShouldBe(GalleryAspectFilter.Square | GalleryAspectFilter.Portrait);
+            VisibleIds().ShouldBe([1u, 2u]);
+            Click(window, options["AspectSquare"]);
+            VisibleIds().ShouldBe([2u]);
+            Click(window, options["AspectPortrait"]);
+            model.AspectFilter.ShouldBe(GalleryAspectFilter.None);
+            VisibleIds().ShouldBeEmpty();
+            model.Status.ShouldBe(LocalizationService.Instance.Get("Gallery_AspectPick"));
+
+            Click(window, options["AspectPortrait"]);
+            Click(window, options["AspectLandscape"]);
+            Click(window, options["AspectSquare"]);
+            VisibleIds().ShouldBe([1u, 2u, 3u, 4u]);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Aspect_filter_can_continue_after_a_page_without_matches()
+    {
+        using var nozomi = new NozomiClient();
+        using var pages = new AspectPages();
+        using var http = new HttpClient(pages);
+        var model = new MainViewModel(nozomi, LocalizationService.Instance, remote: new RemoteBooruClient(http));
+        model.SetAspectFilter(GalleryAspectFilter.None);
+        await model.SearchAsync();
+        pages.Requests.ShouldBe(0);
+
+        model.SetAspectFilter(GalleryAspectFilter.Portrait);
+        await model.LoadNextAsync();
+        model.Rows.ShouldBeEmpty();
+        model.CanShowMore.ShouldBeTrue();
+        await model.LoadNextAsync();
+        model.Rows.SelectMany(row => row.Tiles).Single().Post.Id.ShouldBe(31u);
+        model.CanShowMore.ShouldBeFalse();
+
+        model.SetAspectFilter(GalleryAspectFilter.All);
+        model.Rows.Sum(row => row.Tiles.Count).ShouldBe(31);
+        pages.Requests.ShouldBe(2);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(320)]
     [InlineData(360)]
     public async Task Phone_navigation_is_reachable_and_returns_to_gallery_after_viewing_media(int width)
     {
@@ -289,14 +360,36 @@ public class MobileGalleryTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private sealed class GalleryFixture : HttpMessageHandler
+    private sealed class GalleryFixture(bool varySizes = false) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var posts = Enumerable.Range(1, 12).Select(id => new
+            var sizes = new[] { (640, 640), (480, 640), (640, 480), (0, 0) };
+            var posts = Enumerable.Range(1, varySizes ? sizes.Length : 12).Select(id => new
             {
                 id, file_url = $"https://media.invalid/{id}.jpg",
-                rating = "s", width = 640, height = 480, tags = "landscape"
+                rating = "s", width = varySizes ? sizes[id - 1].Item1 : 640,
+                height = varySizes ? sizes[id - 1].Item2 : 480, tags = "landscape"
+            });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { post = posts }))
+            });
+        }
+    }
+
+    private sealed class AspectPages : HttpMessageHandler
+    {
+        public int Requests { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            var first = request.RequestUri!.Query.Split('&').Contains("pid=0");
+            var posts = Enumerable.Range(first ? 1 : 31, first ? 30 : 1).Select(id => new
+            {
+                id, file_url = $"https://media.invalid/{id}.png",
+                rating = "s", width = 800, height = first ? 500 : 1200
             });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {

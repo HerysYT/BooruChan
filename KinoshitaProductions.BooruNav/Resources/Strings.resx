@@ -138,6 +138,12 @@
   <data name="Gallery_ImageUnavailable" xml:space="preserve"><value>Image unavailable</value></data>
   <data name="Gallery_Empty" xml:space="preserve"><value>No posts found.</value></data>
   <data name="Gallery_NoPostsOnPage" xml:space="preserve"><value>No matches on the last page.</value></data>
+  <data name="Gallery_Aspect" xml:space="preserve"><value>Aspect ratio</value></data>
+  <data name="Gallery_AspectSquare" xml:space="preserve"><value>Square (1:1)</value></data>
+  <data name="Gallery_AspectPortrait" xml:space="preserve"><value>Vertical</value></data>
+  <data name="Gallery_AspectLandscape" xml:space="preserve"><value>Horizontal</value></data>
+  <data name="Gallery_AspectPick" xml:space="preserve"><value>Select at least one aspect ratio in Filters.</value></data>
+  <data name="Gallery_AspectEmpty" xml:space="preserve"><value>No posts match the selected aspect ratios.</value></data>
   <data name="Gallery_PostsLoaded" xml:space="preserve"><value>{0:N0} posts loaded</value></data>
   <data name="Gallery_SearchFailed" xml:space="preserve"><value>Could not load posts. Try again.</value></data>
   <data name="Gallery_OpenPreview" xml:space="preserve"><value>Open preview</value></data>

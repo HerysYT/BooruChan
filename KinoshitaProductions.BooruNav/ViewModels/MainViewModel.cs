@@ -63,7 +63,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private NozomiMedia? _selectedMedia;
 
     public bool ShowGalleryProgress => IsFavoritesView ? IsLoadingFavorites : IsLoading;
-    public bool CanShowMore => HasMore && !IsFavoritesView;
+    public bool CanShowMore => HasMore && !IsFavoritesView && AspectFilter != GalleryAspectFilter.None;
     public bool HasMediaDetails => SelectedMedia is { Width: > 0, Height: > 0 };
     public string? MediaDetails => SelectedMedia is { } media ? $"{media.Width} × {media.Height}" : null;
     public int MediaNumber => _mediaIndex + 1;
@@ -121,12 +121,19 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
         HasMore = true;
+        if (AspectFilter == GalleryAspectFilter.None)
+        {
+            LoadFailed = false;
+            RequiresCredentials = false;
+            UpdateSearchResultsStatus();
+            return;
+        }
         await LoadNextAsync();
     }
 
     public async Task LoadNextAsync()
     {
-        if (IsFavoritesView || _request is not null || !HasMore)
+        if (!CanShowMore || _request is not null)
             return;
 
         using var request = new CancellationTokenSource();
@@ -174,9 +181,7 @@ public partial class MainViewModel : ViewModelBase
             _pagesWithoutNewPosts = _visibleSearchTiles.Count == loadedCount ? _pagesWithoutNewPosts + 1 : 0;
             PageScanPaused = HasMore && _pagesWithoutNewPosts >= 3;
             _nextOffset = page.NextOffset;
-            SetSearchStatus(_visibleSearchTiles.Count == 0
-                ? _text.Get(HasMore ? "Gallery_NoPostsOnPage" : "Gallery_Empty")
-                : string.Format(_text.CurrentLanguage, _text.Get("Gallery_PostsLoaded"), _visibleSearchTiles.Count));
+            UpdateSearchResultsStatus();
         }
         catch (BooruAuthenticationException)
         {
@@ -233,7 +238,7 @@ public partial class MainViewModel : ViewModelBase
     private void RebuildRows()
     {
         _visibleSearchTiles.Clear();
-        _visibleSearchTiles.AddRange(_tiles.Where(tile => !IsPostBlocked(tile.Post)));
+        _visibleSearchTiles.AddRange(_tiles.Where(tile => !IsPostBlocked(tile.Post) && MatchesAspect(tile.Post)));
         _visibleFavoriteTiles.Clear();
         _visibleFavoriteTiles.AddRange(_favoriteTiles.Where(tile => !IsPostBlocked(tile.Post)));
         var tiles = VisibleTiles;
@@ -252,7 +257,7 @@ public partial class MainViewModel : ViewModelBase
     private void AddTile(GalleryTile tile)
     {
         _tiles.Add(tile);
-        if (IsPostBlocked(tile.Post)) return;
+        if (IsPostBlocked(tile.Post) || !MatchesAspect(tile.Post)) return;
         _visibleSearchTiles.Add(tile);
         if (IsFavoritesView) return;
         if (Rows.Count == 0 || Rows[^1].Tiles.Count == Columns)

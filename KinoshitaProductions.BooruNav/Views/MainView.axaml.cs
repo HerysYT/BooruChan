@@ -274,7 +274,7 @@ public partial class MainView : UserControl
             sender is MainViewModel model)
             RefreshPostTagModes(model);
         if (_paginationModel is { IsLoading: false } &&
-            e.PropertyName is nameof(MainViewModel.IsLoading) or nameof(MainViewModel.IsFavoritesView))
+            e.PropertyName is nameof(MainViewModel.IsLoading) or nameof(MainViewModel.IsFavoritesView) or nameof(MainViewModel.AspectFilter))
             QueuePageCheck();
     }
 
@@ -286,8 +286,8 @@ public partial class MainView : UserControl
         Dispatcher.UIThread.Post(async () =>
         {
             _pageCheckQueued = false;
-            if (_paginationModel is { IsFavoritesView: false, LoadFailed: false, IsLoading: false,
-                    PageScanPaused: false, HasMore: true } model && GalleryScroll.Viewport.Height > 0 &&
+            if (_paginationModel is { LoadFailed: false, IsLoading: false, PageScanPaused: false, CanShowMore: true } model &&
+                GalleryScroll.Viewport.Height > 0 &&
                 GalleryScroll.Offset.Y + GalleryScroll.Viewport.Height >= GalleryScroll.Extent.Height - RowHeight * 2)
                 await model.LoadNextAsync();
         }, DispatcherPriority.Loaded);

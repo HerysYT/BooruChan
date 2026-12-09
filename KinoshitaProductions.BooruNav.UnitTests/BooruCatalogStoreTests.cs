@@ -95,6 +95,66 @@ public sealed class BooruCatalogStoreTests : IDisposable
         File.ReadAllText(StorePath).ShouldNotContain(configured.ApiKey!);
     }
 
+    [Theory]
+    [InlineData("https://sankaku.app/", true)]
+    [InlineData("https://www.sankaku.app/", true)]
+    [InlineData("https://chan.sankakucomplex.com/", true)]
+    [InlineData("https://sankaku.app/", false)]
+    public async Task Experimental_source_is_retired_without_losing_other_profiles(string address, bool selected)
+    {
+        var site = BooruSite.Gelbooru with { UserId = "1234", ApiKey = "synthetic-preserved-key" };
+        var store = new BooruCatalogStore(StorePath, new TestKeyProtector());
+        await store.SaveAsync(new(site.Id, [site]), Token);
+        var document = JsonNode.Parse(await File.ReadAllTextAsync(StorePath, Token))!.AsObject();
+        document["SelectedId"] = selected ? address : site.Id;
+        document["Sites"]!.AsArray().Add(new JsonObject
+        {
+            ["Name"] = "Experimental source",
+            ["BaseUri"] = address,
+            ["Engine"] = 7
+        });
+        var original = document.ToJsonString();
+        await File.WriteAllTextAsync(StorePath, original, Token);
+
+        var loaded = await store.LoadAsync(Token);
+        loaded.SelectedId.ShouldBe(selected ? null : site.Id);
+        loaded.SavedSites.Single().ShouldBe(site);
+        (await File.ReadAllTextAsync(StorePath, Token)).ShouldBe(original);
+
+        await store.SaveAsync(loaded, Token);
+        var reopened = await store.LoadAsync(Token);
+        reopened.SelectedId.ShouldBe(loaded.SelectedId);
+        reopened.SavedSites.Single().ShouldBe(site);
+    }
+
+    [Theory]
+    [InlineData("https://other.invalid/")]
+    [InlineData("https://sankaku.app.invalid/")]
+    [InlineData("https://sankaku.app:444/")]
+    [InlineData("https://sankaku.app/other/")]
+    [InlineData("https://sankaku.app/?query=1")]
+    [InlineData("https://sankaku.app/#fragment")]
+    [InlineData("https://user@sankaku.app/")]
+    [InlineData("http://sankaku.app/")]
+    public async Task Unsupported_engine_still_rejects_other_origins(string address)
+    {
+        Directory.CreateDirectory(_directory);
+        var document = new JsonObject
+        {
+            ["Version"] = 1,
+            ["SelectedId"] = address,
+            ["Sites"] = new JsonArray(new JsonObject
+            {
+                ["Name"] = "Unknown source",
+                ["BaseUri"] = address,
+                ["Engine"] = 7
+            })
+        };
+        await File.WriteAllTextAsync(StorePath, document.ToJsonString(), Token);
+        var store = new BooruCatalogStore(StorePath, new TestKeyProtector());
+        await Should.ThrowAsync<InvalidDataException>(() => store.LoadAsync(Token));
+    }
+
     [Fact]
     public async Task Platform_protected_key_is_removed_only_when_credentials_are_cleared()
     {

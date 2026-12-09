@@ -138,6 +138,12 @@
   <data name="Gallery_ImageUnavailable" xml:space="preserve"><value>Imagen no disponible</value></data>
   <data name="Gallery_Empty" xml:space="preserve"><value>No se encontraron publicaciones.</value></data>
   <data name="Gallery_NoPostsOnPage" xml:space="preserve"><value>No hay resultados en la última página.</value></data>
+  <data name="Gallery_Aspect" xml:space="preserve"><value>Proporción</value></data>
+  <data name="Gallery_AspectSquare" xml:space="preserve"><value>Cuadrada (1:1)</value></data>
+  <data name="Gallery_AspectPortrait" xml:space="preserve"><value>Vertical</value></data>
+  <data name="Gallery_AspectLandscape" xml:space="preserve"><value>Horizontal</value></data>
+  <data name="Gallery_AspectPick" xml:space="preserve"><value>Marca al menos una proporción en Filtros.</value></data>
+  <data name="Gallery_AspectEmpty" xml:space="preserve"><value>Ninguna publicación coincide con las proporciones elegidas.</value></data>
   <data name="Gallery_PostsLoaded" xml:space="preserve"><value>{0:N0} publicaciones cargadas</value></data>
   <data name="Gallery_SearchFailed" xml:space="preserve"><value>No se pudieron cargar las publicaciones. Inténtalo de nuevo.</value></data>
   <data name="Gallery_OpenPreview" xml:space="preserve"><value>Abrir vista previa</value></data>

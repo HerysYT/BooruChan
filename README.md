@@ -29,6 +29,8 @@ O menu **+ → Fontes compatíveis** oferece atalhos para as fontes opcionais. V
 | Konachan | `konachan.net` e `konachan.com` | Consulta pública. A edição .net serve conteúdo classificado como Geral e a .com começa com o filtro Geral |
 | Nozomi, Hitomi e nhentai | `nozomi.la`, `hitomi.la`, `nhentai.net` | Opcionais. Veja abaixo |
 
+Em **Filtros → Proporção**, marque **Quadrada (1:1)**, **Vertical** e **Horizontal** nas combinações desejadas. Vertical inclui qualquer imagem mais alta que larga e horizontal inclui qualquer imagem mais larga que alta. Com todas marcadas, também aparecem mídias sem dimensões informadas. Os ícones de vídeo e GIF identificam as mídias na galeria.
+
 ### Fontes de álbuns e Nozomi
 
 O Nozomi é opcional. Para ativá-lo, informe `nozomi.la` em **Adicionar booru** e salve. Esse site pode exibir conteúdo adulto e não oferece filtro de classificação no app.
@@ -87,7 +89,7 @@ O projeto Android usa `net10.0-android` e o identificador `io.github.herysyt.boo
 
 ```powershell
 dotnet workload install android
-dotnet build KinoshitaProductions.BooruNav.Android -c Release -t:SignAndroidPackage -p:AndroidPackageFormats=apk -p:AndroidKeyStore=false -p:RunAOTCompilation=false -p:AndroidEmbedAssembliesIntoApk=true
+dotnet build KinoshitaProductions.BooruNav.Android -c Release "-t:Rebuild;SignAndroidPackage" -p:AndroidPackageFormats=apk -p:AndroidKeyStore=false -p:RunAOTCompilation=false -p:PublishTrimmed=false -p:EmbedAssembliesIntoApk=true
 ```
 
 O APK de desenvolvimento usa uma assinatura de teste. Para distribuir atualizações públicas, use uma chave de assinatura própria e estável com o comando de publicação. Configure os parâmetros de assinatura fora do repositório. A documentação oficial descreve os requisitos e as propriedades de assinatura. [Compilação Android](https://learn.microsoft.com/dotnet/android/building-apps/build-process)

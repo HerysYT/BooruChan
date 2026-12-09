@@ -294,6 +294,67 @@ public sealed class ImageLoadingTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Successfully_loaded_fallback_does_not_show_a_retry_over_the_image(bool thumbnail)
+    {
+        var fallback = new Uri("https://fixture.invalid/fallback.webp");
+        using var handler = new ImageHandler((_, uri, _) => Task.FromResult(uri == Thumbnail
+            ? new HttpResponseMessage(HttpStatusCode.NotFound) : ImageResponse()));
+        using var loader = new ImageLoader(new HttpClient(handler, false));
+        var remote = new RemoteImage(loader) { IsThumbnail = thumbnail };
+        var window = new Window { Content = remote };
+        window.Show();
+        try
+        {
+            remote.Request = new ImageRequest(Thumbnail, fallback);
+            var image = remote.Children.OfType<Image>().Single();
+            await WaitForAsync(() => image.Source is not null);
+
+            remote.Children.OfType<Button>().Single().IsVisible.ShouldBeFalse();
+            remote.Children.OfType<TextBlock>().Single().Text.ShouldBeNullOrEmpty();
+            handler.Count.ShouldBe(2);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Failed_primary_keeps_a_cached_preview_without_a_retry_overlay()
+    {
+        var primaryResponse = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fallback = new Uri("https://fixture.invalid/cached-fallback.webp");
+        using var handler = new ImageHandler((_, uri, token) => uri == Thumbnail
+            ? primaryResponse.Task.WaitAsync(token) : Task.FromResult(ImageResponse()));
+        using var loader = new ImageLoader(new HttpClient(handler, false));
+        using var cached = await loader.LoadAsync(fallback, 0, 0, 360, true, Token);
+        var remote = new RemoteImage(loader);
+        var window = new Window { Content = remote };
+        window.Show();
+        try
+        {
+            remote.Request = new ImageRequest(Thumbnail, fallback);
+            var image = remote.Children.OfType<Image>().Single();
+            await WaitForAsync(() => image.Source is not null);
+            primaryResponse.SetResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            await WaitForAsync(() => primaryResponse.Task.IsCompleted && handler.Count == 2);
+            // Let the primary failure reach the control after its cached preview is visible.
+            await Task.Delay(50, Token);
+
+            image.Source.ShouldNotBeNull();
+            remote.Children.OfType<Button>().Single().IsVisible.ShouldBeFalse();
+            remote.Children.OfType<TextBlock>().Single().Text.ShouldBeNullOrEmpty();
+        }
+        finally
+        {
+            primaryResponse.TrySetResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            window.Close();
+        }
+    }
+
     private static HttpResponseMessage ImageResponse() => new(HttpStatusCode.OK)
     {
         Content = new ByteArrayContent(Convert.FromBase64String(

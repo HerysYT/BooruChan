@@ -16,6 +16,8 @@
     <UserControl.Resources>
         <controls:BooruIconConverter x:Key="BooruIcon"/>
         <StreamGeometry x:Key="DownloadIcon">M11,3 H13 V12 H18 L12,18 L6,12 H11 Z M4,19 H20 V21 H4 Z</StreamGeometry>
+        <StreamGeometry x:Key="VideoMediaIcon">F0 M3,3 H21 V21 H3 Z M5,5 V19 H19 V5 Z M10,8 L16,12 L10,16 Z</StreamGeometry>
+        <StreamGeometry x:Key="GifMediaIcon">M7,4 H17 L20,7 V3 H22 V11 H14 V9 H19 L16,6 H7 L4,9 L2.5,7.5 Z M17,20 H7 L4,17 V21 H2 V13 H10 V15 H5 L8,18 H17 L20,15 L21.5,16.5 Z</StreamGeometry>
         <StreamGeometry x:Key="SelectIcon">F0 M5,3 H19 L21,5 V19 L19,21 H5 L3,19 V5 Z M5,5 V19 H19 V5 Z M7,11 L10,14 L16,8 L17.5,9.5 L10,17 L5.5,12.5 Z</StreamGeometry>
         <StreamGeometry x:Key="SelectAllIcon">F0 M6,2 H22 V18 H20 V4 H6 Z M2,6 H18 V22 H2 Z M4,8 V20 H16 V8 Z M6,13 L9,16 L13,12 L14.5,13.5 L9,19 L4.5,14.5 Z</StreamGeometry>
         <StreamGeometry x:Key="CheckIcon">M4,12 L5.6,10.4 L10,14.8 L18.4,6.4 L20,8 L10,18 Z</StreamGeometry>
@@ -307,15 +309,8 @@
         <Style Selector="views|MainView.phone :is(Control).rating-detail">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector="TextBlock#RatingUnavailable">
-            <Setter Property="Text" Value="{i18n:Translate Booru_RatingUnavailableShort}"/>
-        </Style>
-        <Style Selector="views|MainView.phone TextBlock#RatingUnavailable">
-            <Setter Property="Text" Value="{i18n:Translate Booru_RatingUnavailableCompact}"/>
-            <Setter Property="MinWidth" Value="60"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="TextAlignment" Value="Center"/>
+        <Style Selector="Border.rating-detail:not(.ratings-supported)">
+            <Setter Property="IsVisible" Value="False"/>
         </Style>
         <Style Selector="views|MainView.phone Button#RatingButton">
             <Setter Property="Height" Value="48"/>
@@ -324,18 +319,18 @@
         <Style Selector="views|MainView.phone Button#RatingButton StackPanel">
             <Setter Property="Spacing" Value="5"/>
         </Style>
-        <Style Selector="views|MainView.phone Button#RatingButton.filtered /template/ ContentPresenter">
+        <Style Selector="Button#RatingButton.filtered /template/ ContentPresenter">
             <Setter Property="Background" Value="#443253"/>
             <Setter Property="BorderBrush" Value="#C798E3"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
-        <Style Selector="views|MainView.phone Button#RatingButton.filtered PathIcon">
+        <Style Selector="Button#RatingButton.filtered PathIcon">
             <Setter Property="Foreground" Value="#EFCDFF"/>
         </Style>
         <Style Selector="Ellipse.active-filter-dot">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector="views|MainView.phone Button#RatingButton.filtered Ellipse.active-filter-dot">
+        <Style Selector="Button#RatingButton.filtered Ellipse.active-filter-dot">
             <Setter Property="IsVisible" Value="True"/>
         </Style>
         <Style Selector="views|MainView.phone Button#RatingButton PathIcon">
@@ -437,9 +432,9 @@
                 <WrapPanel x:Name="GalleryNav" Grid.Column="1" Orientation="Horizontal">
                     <StackPanel x:Name="RatingTools" Margin="0,0,10,0" VerticalAlignment="Center" IsVisible="{Binding !IsFavoritesView}">
                         <Button x:Name="RatingButton" Classes="gallery-action" Padding="10,5"
-                                IsVisible="{Binding SupportsRatings}" IsEnabled="{Binding CanFilterRatings}"
-                                AutomationProperties.Name="{i18n:Translate Booru_RatingLabel}"
-                                ToolTip.Tip="{i18n:Translate Booru_RatingHint}">
+                                IsEnabled="{Binding !IsInitializingBoorus}"
+                                AutomationProperties.Name="{i18n:Translate Mobile_Filters}"
+                                ToolTip.Tip="{i18n:Translate Mobile_Filters}">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <Grid>
                                     <PathIcon Classes="rating-main-icon" Foreground="#D7C5E3"
@@ -447,18 +442,14 @@
                                     <Ellipse Classes="active-filter-dot" Width="5" Height="5" Fill="#F0BCFF"
                                              HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                                 </Grid>
-                                <TextBlock Classes="phone-only" Text="{i18n:Translate Mobile_Filters}" VerticalAlignment="Center"/>
-                                <TextBlock Classes="desktop-hint rating-detail" Text="{i18n:Translate Booru_RatingLabel}" VerticalAlignment="Center"/>
-                                <Border Classes="rating-detail" Background="#3D324C" CornerRadius="5" Padding="7,3">
+                                <TextBlock Text="{i18n:Translate Mobile_Filters}" VerticalAlignment="Center"/>
+                                <Border Classes="rating-detail" Classes.ratings-supported="{Binding SupportsRatings}"
+                                        Background="#3D324C" CornerRadius="5" Padding="7,3">
                                     <TextBlock x:Name="RatingSummary" Foreground="#F2E4FF" FontSize="12"/>
                                 </Border>
                                 <PathIcon Classes="rating-detail" Width="9" Height="9" Foreground="#D7C5E3" Data="M0,2 L9,2 L4.5,7 Z"/>
                             </StackPanel>
                         </Button>
-                        <TextBlock x:Name="RatingUnavailable" Foreground="#BAAEC7"
-                                   IsVisible="{Binding !SupportsRatings}" VerticalAlignment="Center"
-                                   AutomationProperties.Name="{i18n:Translate Booru_RatingUnavailable}"
-                                   ToolTip.Tip="{i18n:Translate Booru_RatingUnavailable}"/>
                     </StackPanel>
                     <Button x:Name="ExploreTab" Classes="gallery-action nav" Classes.current="{Binding !IsFavoritesView}"
                             AutomationProperties.Name="{i18n:Translate Library_Explore}" Click="OnExploreClick">
@@ -746,9 +737,15 @@
                                                 </Border>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                             Background="#E6282637" Margin="5" Spacing="2">
-                                                    <TextBlock Text="{i18n:Translate Gallery_Video}" FontSize="12"
-                                                               Foreground="#E8CCFA" Margin="5,0" VerticalAlignment="Center"
-                                                               IsVisible="{Binding HasVideo}"/>
+                                                    <PathIcon Data="{StaticResource VideoMediaIcon}" Width="16" Height="16"
+                                                              Foreground="#E8CCFA" Margin="5,3" VerticalAlignment="Center"
+                                                              IsVisible="{Binding HasVideo}"
+                                                              AutomationProperties.Name="{i18n:Translate Gallery_Video}"
+                                                              ToolTip.Tip="{i18n:Translate Gallery_Video}"/>
+                                                    <PathIcon Data="{StaticResource GifMediaIcon}" Width="16" Height="16"
+                                                              Foreground="#E8CCFA" Margin="5,3" VerticalAlignment="Center"
+                                                              IsVisible="{Binding HasGif}"
+                                                              AutomationProperties.Name="GIF" ToolTip.Tip="GIF"/>
                                                     <TextBlock Text="★" FontSize="13" Foreground="#F3CE83"
                                                                VerticalAlignment="Center" Margin="5,0"
                                                                IsVisible="{Binding IsFavorite}"

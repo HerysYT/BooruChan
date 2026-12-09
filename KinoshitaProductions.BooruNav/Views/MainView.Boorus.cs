@@ -23,23 +23,56 @@ public partial class MainView
     private bool _applyingBooruEdit;
     private MainViewModel? _ratingModel;
     private readonly RatingPicker _toolbarRatings = new() { Name = "ToolbarRatings" };
+    private readonly StackPanel _ratingSection = new() { Spacing = 6 };
+    private readonly (GalleryAspectFilter Option, string Label, CheckBox Check)[] _aspectChoices =
+    [
+        (GalleryAspectFilter.Square, "Gallery_AspectSquare", new() { Name = "AspectSquare" }),
+        (GalleryAspectFilter.Portrait, "Gallery_AspectPortrait", new() { Name = "AspectPortrait" }),
+        (GalleryAspectFilter.Landscape, "Gallery_AspectLandscape", new() { Name = "AspectLandscape" })
+    ];
+    private readonly TextBlock _ratingsUnavailable = new() { TextWrapping = TextWrapping.Wrap };
 
     private void InitializeRatingPicker()
     {
         _toolbarRatings.SelectionChanged += OnRatingSelectionChanged;
-        RatingButton.Flyout = new Flyout
+        var text = LocalizationService.Instance;
+        _ratingSection.Children.Add(new TextBlock
         {
-            Placement = PlacementMode.BottomEdgeAlignedRight,
+            Text = text.Get("Booru_RatingLabel"), FontWeight = FontWeight.SemiBold
+        });
+        _ratingSection.Children.Add(_toolbarRatings);
+        _ratingsUnavailable.Text = text.Get("Booru_RatingUnavailable");
+        var aspectSection = new StackPanel { Spacing = 2 };
+        aspectSection.Children.Add(new TextBlock
+        {
+            Text = text.Get("Gallery_Aspect"), FontWeight = FontWeight.SemiBold
+        });
+        foreach (var (aspect, label, check) in _aspectChoices)
+        {
+            check.Content = text.Get(label);
+            check.MinHeight = 42;
+            check.HorizontalAlignment = HorizontalAlignment.Stretch;
+            check.IsCheckedChanged += (_, _) => OnAspectSelectionChanged(aspect, check.IsChecked == true);
+            aspectSection.Children.Add(check);
+        }
+
+        var filterContent = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = new StackPanel
             {
-                MinWidth = 190, Spacing = 8,
-                Children =
-                {
-                    new TextBlock { Text = LocalizationService.Instance.Get("Booru_RatingHint"), FontWeight = FontWeight.SemiBold },
-                    _toolbarRatings
-                }
+                MinWidth = 192, MaxWidth = 245, Spacing = 12,
+                Children = { aspectSection, _ratingSection, _ratingsUnavailable }
             }
         };
+        var flyout = new Flyout
+        {
+            Placement = PlacementMode.BottomEdgeAlignedRight,
+            Content = filterContent
+        };
+        flyout.Opening += (_, _) => filterContent.MaxHeight = Math.Max(120, Bounds.Height - 120);
+        RatingButton.Flyout = flyout;
     }
 
     private void ObserveRatingModel(MainViewModel? model)
@@ -51,23 +84,42 @@ public partial class MainView
             return;
 
         model.PropertyChanged += OnRatingModelChanged;
-        SyncRatingPicker(model.ActiveSite);
+        SyncFilterPicker(model);
     }
 
     private void OnRatingModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is MainViewModel model && e.PropertyName == nameof(MainViewModel.ActiveSite))
-            SyncRatingPicker(model.ActiveSite);
+        if (sender is MainViewModel model &&
+            e.PropertyName is nameof(MainViewModel.ActiveSite) or nameof(MainViewModel.AspectFilter))
+            SyncFilterPicker(model);
     }
 
-    private void SyncRatingPicker(BooruSite site)
+    private void SyncFilterPicker(MainViewModel model)
     {
+        var site = model.ActiveSite;
         var available = ContentRatings.Available(site);
         var selected = ContentRatings.GetSelection(site);
         _toolbarRatings.SetState(available, selected);
-        RatingButton.Classes.Set("filtered", available != ContentRatingFilter.None && selected != available);
+        _ratingSection.IsVisible = model.SupportsRatings;
+        _ratingsUnavailable.IsVisible = !model.SupportsRatings;
+        foreach (var (aspect, _, check) in _aspectChoices)
+            check.IsChecked = (model.AspectFilter & aspect) != 0;
+        RatingButton.Classes.Set("filtered", model.AspectFilter != GalleryAspectFilter.All ||
+            (model.SupportsRatings && selected != available));
         RatingSummary.Text = RatingPicker.Summarize(site);
-        AutomationProperties.SetName(RatingButton, LocalizationService.Instance.Get("Booru_RatingLabel") + " · " + RatingSummary.Text);
+    }
+
+    private void OnAspectSelectionChanged(GalleryAspectFilter aspect, bool enabled)
+    {
+        if (Gallery is not { IsFavoritesView: false } model)
+            return;
+
+        var selection = enabled ? model.AspectFilter | aspect : model.AspectFilter & ~aspect;
+        if (model.AspectFilter != selection)
+        {
+            ResetBooruScroll();
+            model.SetAspectFilter(selection);
+        }
     }
 
     private async void OnBooruSelectionChanged(object? sender, SelectionChangedEventArgs e)

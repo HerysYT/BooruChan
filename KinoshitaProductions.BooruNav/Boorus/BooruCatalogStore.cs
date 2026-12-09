@@ -111,18 +111,33 @@ public sealed class BooruCatalogStore
             {
                 throw new InvalidDataException("Não foi possível ler o catálogo de boorus. O arquivo original foi preservado.");
             }
-            if (document.Version != 1 || document.Sites is null || document.Sites.Any(site => site is null))
+            if (document.Version != 1 || document.Sites is null || document.Sites.Length > 128 || document.Sites.Any(site => site is null))
                 throw new InvalidDataException("A versão ou o conteúdo do catálogo de boorus é inválido.");
-            var sites = document.Sites.Select(site => new BooruSite(site.Name, site.BaseUri, site.Engine,
+            // Retire only the exact source shipped in the experimental APKs.
+            var retired = document.Sites.Where(IsRetiredExperimentalSource).ToArray();
+            var selectedId = retired.Any(site => site.BaseUri.AbsoluteUri == document.SelectedId)
+                ? null : document.SelectedId;
+            var sites = document.Sites.Where(site => !IsRetiredExperimentalSource(site))
+                .Select(site => new BooruSite(site.Name, site.BaseUri, site.Engine,
                 site.UserId, string.IsNullOrEmpty(site.ProtectedApiKey) ? null : UnprotectKey(site.ProtectedApiKey))
                 { Rating = ReadRating(site.Rating), VisibleRatings = ReadVisibleRatings(site.VisibleRatings) }).ToArray();
-            var state = new BooruCatalogState(document.SelectedId, sites);
+            var state = new BooruCatalogState(selectedId, sites);
             Validate(state);
             // Keep existing IDs for saved selections, favorites and credentials while updating known API engines.
             return state with { SavedSites = sites.Select(site => BooruSite.KnownFor(site.BaseUri) is { } known &&
                 (known.Engine is BooruEngine.E621 or BooruEngine.Moebooru || known == BooruSite.Rule34)
                 ? site with { Engine = known.Engine } : site).ToArray() };
         }
+    }
+
+    private static bool IsRetiredExperimentalSource(SavedSite site)
+    {
+        var uri = site.BaseUri;
+        return (int)site.Engine == 7 && uri is { IsAbsoluteUri: true } &&
+            uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort &&
+            uri.AbsolutePath == "/" && uri.Query.Length == 0 &&
+            uri.Fragment.Length == 0 && uri.UserInfo.Length == 0 &&
+            uri.IdnHost is "sankaku.app" or "www.sankaku.app" or "chan.sankakucomplex.com";
     }
 
     private async Task<FileStream> AcquireLockAsync(CancellationToken token)

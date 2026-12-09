@@ -44,6 +44,7 @@ public partial class MainViewModel
 
     partial void OnIsFavoritesViewChanged(bool value)
     {
+        if (value) CancelGalleryRestore();
         ClearBulkSelection();
         OnPropertyChanged(nameof(CanShowMore));
         OnPropertyChanged(nameof(ShowGalleryProgress));

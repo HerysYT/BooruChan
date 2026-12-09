@@ -57,6 +57,8 @@ public partial class MainView
         var sites = model.Sites.ToArray();
         using var cancellation = new CancellationTokenSource();
         _downloadCancellation = cancellation;
+        model.IsDownloading = true;
+        model.DownloadIndeterminate = true;
         IStorageFile? chosen = null;
         IStorageFolder? mobileFolder = null;
         string? transferPath = null;
@@ -205,26 +207,36 @@ public partial class MainView
         }
         finally
         {
+            // Release the transfer lock even if a document provider fails during cleanup.
+            _downloadCancellation = null;
+            model.IsDownloading = false;
             if (createdDocument && !documentSaved && chosen is not null)
             {
                 try { await chosen.DeleteAsync(); }
                 catch (Exception error) { Trace.TraceWarning("Unable to remove an incomplete document: {0}", error.GetType().Name); }
             }
-            chosen?.Dispose();
-            mobileFolder?.Dispose();
+            DisposeDownloadItem(chosen);
+            DisposeDownloadItem(mobileFolder);
             if (transferPath is not null)
             {
                 try { File.Delete(transferPath); }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
-            _downloadCancellation = null;
-            model.IsDownloading = false;
             if (historyOutcome is { } outcome)
                 await RecordDownloadHistoryAsync(new DownloadHistoryEntry(DateTimeOffset.UtcNow,
                     model.Sites.FirstOrDefault(site => site.Id == post.SiteId)?.Name ?? post.PostUrl.Host,
                     historyName, false, outcome, documentSaved ? 1 : 0, 0,
                     outcome == DownloadHistoryOutcome.Failed ? 1 : 0));
+        }
+    }
+
+    private static void DisposeDownloadItem(IStorageItem? item)
+    {
+        try { item?.Dispose(); }
+        catch (Exception error)
+        {
+            Trace.TraceWarning("Unable to release a download document: {0}", error.GetType().Name);
         }
     }
 
@@ -324,8 +336,9 @@ public partial class MainView
         var extension = Path.GetExtension(fileName);
         for (var suffix = 2; ; suffix++)
         {
-            using var existing = await folder.GetFileAsync(candidate);
+            var existing = await folder.GetFileAsync(candidate);
             if (existing is null) return candidate;
+            DisposeDownloadItem(existing);
             candidate = $"{stem} ({suffix}){extension}";
         }
     }

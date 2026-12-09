@@ -91,7 +91,8 @@ public partial class MainViewModel
             IsInitializingBoorus = false;
         }
 
-        await SearchAsync();
+        if (!await RestoreLastGalleryAsync())
+            await SearchAsync();
     }
 
     public Task ActivateBooruAsync(BooruSite site, string? query = null) =>

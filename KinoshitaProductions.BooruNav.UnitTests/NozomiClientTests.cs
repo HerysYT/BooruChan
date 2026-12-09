@@ -90,6 +90,29 @@ public class NozomiClientTests
         page.HasMore.ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData("motylek")]
+    [InlineData("artist:motylek")]
+    public async Task Tagged_pages_keep_the_complete_site_index_in_order(string query)
+    {
+        var handler = new FixtureHandler();
+        uint[] index = Enumerable.Range(100, 70).Reverse().Select(id => (uint)id).ToArray();
+        handler.Indexes["/nozomi/motylek.nozomi"] = index;
+        using var http = new HttpClient(handler);
+        using var client = new NozomiClient(http);
+        var token = TestContext.Current.CancellationToken;
+
+        var first = await client.SearchAsync(query, 0, 30, token);
+        var rest = await client.SearchAsync(query, first.NextOffset, 48, token);
+
+        first.TotalCount.ShouldBe(70);
+        first.HasMore.ShouldBeTrue();
+        first.Posts.Concat(rest.Posts).Select(post => post.Id).ShouldBe(index);
+        rest.HasMore.ShouldBeFalse();
+        handler.Paths.Count(path => path == "/nozomi/motylek.nozomi").ShouldBe(1);
+        handler.Ranges.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task Deleted_metadata_is_skipped_without_losing_the_next_item()
     {

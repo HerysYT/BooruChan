@@ -26,6 +26,8 @@ public sealed class NozomiClient : IDisposable
     private readonly bool _ownsHttp;
     private readonly SemaphoreSlim _searchGate = new(1, 1);
     private string? _filterQuery;
+    private string _primaryTerm = "";
+    private uint[]? _primaryIds;
     private readonly List<(uint[] Ids, bool Exclude)> _filters = [];
 
     public NozomiClient(HttpClient? httpClient = null)
@@ -64,12 +66,20 @@ public sealed class NozomiClient : IDisposable
             if (offset == 0 || _filterQuery != filterQuery)
             {
                 _filterQuery = null;
+                _primaryTerm = primary;
+                _primaryIds = null;
                 _filters.Clear();
+                if (primary.Length > 0)
+                    (_primaryTerm, _primaryIds) = await ReadTagIndexAsync(primary, retryRequests, cancellationToken)
+                        .ConfigureAwait(false);
                 foreach (string term in filterTerms)
                 {
                     bool exclude = term.StartsWith('-');
-                    uint[] ids = await ReadFilterIndexAsync(exclude ? term[1..] : term, retryRequests, cancellationToken)
+                    var (_, ids) = await ReadTagIndexAsync(exclude ? term[1..] : term, retryRequests, cancellationToken,
+                        allowRangeFallback: false)
                         .ConfigureAwait(false);
+                    if (ids is null)
+                        throw new InvalidDataException("Não foi possível carregar o índice de uma tag.");
                     if (_filters.Sum(filter => (long)filter.Ids.Length) + ids.Length > MaximumIndexBytes / 2)
                         throw new InvalidDataException("As tags desta busca têm índices muito grandes. Refine a busca.");
                     Array.Sort(ids);
@@ -86,8 +96,10 @@ public sealed class NozomiClient : IDisposable
             for (int batch = 0; batch < 64 && posts.Count < pageSize && hasMore; batch++)
             {
                 int requested = pageSize - posts.Count;
-                var index = await ReadIndexRangeAsync(primary, cursor, requested, retryRequests, cancellationToken)
-                    .ConfigureAwait(false);
+                var index = _primaryIds is { } ids
+                    ? SliceIndex(ids, cursor, requested)
+                    : await ReadIndexRangeAsync(_primaryTerm, cursor, requested, retryRequests, cancellationToken)
+                        .ConfigureAwait(false);
                 totalCount = index.TotalCount;
                 cursor += index.Ids.Length;
                 hasMore = index.HasMore;
@@ -121,15 +133,38 @@ public sealed class NozomiClient : IDisposable
     private static string IndexUrl(string term) => DataHost + (term.Length == 0
         ? "index.nozomi" : "nozomi/" + Uri.EscapeDataString(term) + ".nozomi");
 
-    private async Task<uint[]> ReadFilterIndexAsync(string term, bool retryRequests, CancellationToken token)
+    private static (uint[] Ids, int? TotalCount, bool HasMore) SliceIndex(uint[] ids, int offset, int count)
     {
-        using var request = CreateRequest(IndexUrl(term));
-        using var response = await SendAsync(request, retryRequests, token).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            return [];
-        EnsureSuccess(response);
-        byte[] bytes = await ReadBoundedAsync(response.Content, MaximumIndexBytes, token).ConfigureAwait(false);
-        return DecodeIds(bytes);
+        int length = Math.Min(count, Math.Max(0, ids.Length - offset));
+        return (length == 0 ? [] : ids.AsSpan(offset, length).ToArray(), ids.Length, offset + length < ids.Length);
+    }
+
+    private async Task<(string Term, uint[]? Ids)> ReadTagIndexAsync(string term, bool retryRequests,
+        CancellationToken token, bool allowRangeFallback = true)
+    {
+        while (true)
+        {
+            using var request = CreateRequest(IndexUrl(term));
+            request.Headers.AcceptEncoding.ParseAdd("identity");
+            using var response = await SendAsync(request, retryRequests, token).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                // Nozomi uses an unqualified index for some artists, including motylek.
+                const string artistPrefix = "artist:";
+                if (term.StartsWith(artistPrefix, StringComparison.OrdinalIgnoreCase) && term.Length > artistPrefix.Length)
+                {
+                    term = term[artistPrefix.Length..];
+                    continue;
+                }
+                return (term, []);
+            }
+            EnsureSuccess(response);
+            if (allowRangeFallback && response.Content.Headers.ContentLength is null or > MaximumIndexBytes)
+                return (term, null);
+
+            byte[] bytes = await ReadBoundedAsync(response.Content, MaximumIndexBytes, token).ConfigureAwait(false);
+            return (term, DecodeIds(bytes));
+        }
     }
 
     private async Task<(uint[] Ids, int? TotalCount, bool HasMore)> ReadIndexRangeAsync(

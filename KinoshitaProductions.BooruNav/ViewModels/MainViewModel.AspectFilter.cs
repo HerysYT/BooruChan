@@ -24,7 +24,13 @@ public partial class MainViewModel
         if (AspectFilter == selection)
             return;
 
+        CancelGalleryRestore();
         AspectFilter = selection;
+        if (_gallerySession is not null)
+        {
+            _gallerySession = _gallerySession with { AspectFilter = (int)selection };
+            QueueSessionSave();
+        }
         if (!IsFavoritesView)
         {
             ClearBulkSelection();

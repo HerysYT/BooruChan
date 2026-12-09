@@ -34,7 +34,8 @@ public partial class MainViewModel : ViewModelBase
 
     public MainViewModel(NozomiClient client, ILocalizationService text, FavoriteStore? favorites = null,
         RemoteBooruClient? remote = null, BooruCatalogStore? catalog = null, TagBlockStore? tagBlocks = null,
-        SearchLibraryStore? searchLibrary = null, VideoPreferencesStore? videoPreferences = null)
+        SearchLibraryStore? searchLibrary = null, VideoPreferencesStore? videoPreferences = null,
+        GallerySessionStore? gallerySession = null)
     {
         _client = client;
         _text = text;
@@ -44,6 +45,7 @@ public partial class MainViewModel : ViewModelBase
         _tagBlockStore = tagBlocks;
         _searchLibraryStore = searchLibrary;
         _videoPreferences = videoPreferences;
+        _gallerySessionStore = gallerySession;
         _activeSite = remote is null ? BooruSite.Nozomi : BooruSite.Safebooru;
         _status = _searchStatus = _text.Get("Gallery_Ready");
     }
@@ -98,12 +100,15 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    public async Task SearchAsync()
+    public Task SearchAsync() => SearchCoreAsync(null);
+
+    private async Task SearchCoreAsync(GallerySession? saved)
     {
         ClearBulkSelection();
         CancelPending();
         _activeQuery = Query?.Trim() ?? "";
-        _nextOffset = 0;
+        BeginGallerySession(saved);
+        _nextOffset = saved?.PageOffset ?? 0;
         _pagesWithoutNewPosts = 0;
         PageScanPaused = false;
         _tiles.Clear();
@@ -157,7 +162,7 @@ public partial class MainViewModel : ViewModelBase
             var limit = _tiles.Count == 0 && SupportsRatings && ratings != ContentRatings.Available(site) ? 3 : 1;
             var offset = _nextOffset;
             var page = site.Engine == BooruEngine.Nozomi
-                ? await _client.SearchAsync(_activeQuery, offset, offset == 0 ? 30 : 48, request.Token)
+                ? await _client.SearchAsync(_activeQuery, offset, _activeQuery.Length > 0 ? 64 : offset == 0 ? 30 : 48, request.Token)
                 : await (_remote ?? throw new InvalidOperationException()).SearchAsync(site, _activeQuery, offset, 30, ratings, request.Token);
             for (var checkedPages = 1; checkedPages < limit && _request == request && page.Posts.Count == 0 &&
                 page.HasMore && page.NextOffset > offset; checkedPages++)
@@ -172,7 +177,10 @@ public partial class MainViewModel : ViewModelBase
             foreach (var post in page.Posts)
             {
                 if (_seen.Add(post.Id))
+                {
+                    _postPageOffsets[post.Id] = offset;
                     AddTile(new GalleryTile(post) { IsFavorite = _favoriteIds.Contains((post.SiteId, post.Id)) });
+                }
             }
             OnPropertyChanged(nameof(IsEmpty));
             OnPropertyChanged(nameof(HasNextPost));

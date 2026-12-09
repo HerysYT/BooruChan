@@ -51,6 +51,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow { DataContext = shell };
+            desktop.Exit += (_, _) => shell.Current.SaveGallerySessionCheckpoint();
         }
         else if (ApplicationLifetime is IActivityApplicationLifetime singleViewFactoryApplicationLifetime)
         {
@@ -92,6 +93,8 @@ public partial class App : Application
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "blocked-tags.json")));
         services.AddSingleton(_ => new SearchLibraryStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "search-library.json")));
+        services.AddSingleton(_ => new GallerySessionStore(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "gallery-session.json")));
         services.AddSingleton(_ => new FavoriteStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BooruNav", "favorites.json")));
 

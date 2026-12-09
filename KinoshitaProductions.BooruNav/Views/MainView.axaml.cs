@@ -210,7 +210,10 @@ public partial class MainView : UserControl
         if (model.IsFavoritesView)
             _favoritesAnchor = anchor;
         else
+        {
             _exploreAnchor = anchor;
+            CaptureGalleryPosition(model);
+        }
 
         var switching = model.SwitchFavoritesAsync(favorites);
         GalleryScroll.Offset = default;
@@ -252,6 +255,7 @@ public partial class MainView : UserControl
             return;
 
         ScheduleThumbnailPrefetch(model, e.OffsetDelta.Y);
+        CaptureGalleryPosition(model);
         if (e.OffsetDelta.Y > 0 || e.ExtentDelta.Y > 0 || e.ViewportDelta.Y > 0)
             QueuePageCheck();
     }
@@ -264,18 +268,40 @@ public partial class MainView : UserControl
         if (model is not null)
         {
             model.PropertyChanged += OnPaginationStateChanged;
+            QueueGalleryPositionRestore(model);
             QueuePageCheck();
         }
     }
 
     private void OnPaginationStateChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainViewModel.GalleryResumeVersion) && sender is MainViewModel restoring)
+            QueueGalleryPositionRestore(restoring);
         if (e.PropertyName is nameof(MainViewModel.SelectedTagItems) or nameof(MainViewModel.ActiveBlockedTagCount) &&
             sender is MainViewModel model)
             RefreshPostTagModes(model);
         if (_paginationModel is { IsLoading: false } &&
-            e.PropertyName is nameof(MainViewModel.IsLoading) or nameof(MainViewModel.IsFavoritesView) or nameof(MainViewModel.AspectFilter))
+            e.PropertyName is nameof(MainViewModel.IsLoading) or nameof(MainViewModel.IsFavoritesView) or nameof(MainViewModel.AspectFilter) or nameof(MainViewModel.IsRestoringGallery))
             QueuePageCheck();
+    }
+
+    private void CaptureGalleryPosition(MainViewModel model)
+    {
+        var row = Math.Max(0, GalleryScroll.Offset.Y / RowHeight);
+        model.CaptureGalleryPosition((int)row * model.Columns, row - Math.Floor(row));
+    }
+
+    private void QueueGalleryPositionRestore(MainViewModel model)
+    {
+        var version = model.GalleryResumeVersion;
+        var tabChange = _tabChange;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(Gallery, model) || !this.IsAttachedToVisualTree() ||
+                version != model.GalleryResumeVersion || tabChange != _tabChange) return;
+            model.ApplyPendingGalleryPosition((index, fraction) =>
+                GalleryScroll.Offset = new Vector(0, (index / model.Columns + fraction) * RowHeight));
+        }, DispatcherPriority.Loaded);
     }
 
     private void QueuePageCheck()
@@ -286,7 +312,7 @@ public partial class MainView : UserControl
         Dispatcher.UIThread.Post(async () =>
         {
             _pageCheckQueued = false;
-            if (_paginationModel is { LoadFailed: false, IsLoading: false, PageScanPaused: false, CanShowMore: true } model &&
+            if (_paginationModel is { LoadFailed: false, IsLoading: false, IsRestoringGallery: false, PageScanPaused: false, CanShowMore: true } model &&
                 GalleryScroll.Viewport.Height > 0 &&
                 GalleryScroll.Offset.Y + GalleryScroll.Viewport.Height >= GalleryScroll.Extent.Height - RowHeight * 2)
                 await model.LoadNextAsync();
@@ -596,6 +622,11 @@ public partial class MainView : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (Gallery is { } model)
+        {
+            CaptureGalleryPosition(model);
+            model.SaveGallerySessionCheckpoint();
+        }
         if (_touchTopLevel is not null)
             _touchTopLevel.BackRequested -= OnPreviewBackRequested;
         _touchTopLevel = null;
@@ -622,6 +653,7 @@ public partial class MainView : UserControl
             topLevel.BackRequested += OnPreviewBackRequested;
         }
         ObserveRatingModel(Gallery);
+        Gallery?.PrepareGalleryPositionForView();
         ObservePagination(Gallery);
         ObservePreview(Gallery);
         _ = RestoreDownloadFolderAsync();

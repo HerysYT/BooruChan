@@ -84,6 +84,11 @@ public static class ContentRatings
         selection &= Available(site);
         if (selection == Available(site))
             return query ?? "";
+
+        if (BooruSite.KnownFor(site.BaseUri) == BooruSite.Gelbooru && query is not null &&
+            query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Any(IsRatingTerm))
+            return query;
+
         var ratings = Choices(site).Where(rating => rating != ContentRating.All &&
             (selection & ToFilter(rating)) != ContentRatingFilter.None).ToArray();
         if (ratings.Length == 1)

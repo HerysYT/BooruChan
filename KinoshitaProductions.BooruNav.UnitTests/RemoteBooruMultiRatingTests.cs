@@ -92,7 +92,7 @@ public sealed class RemoteBooruMultiRatingTests
             <post id="5" file_url="/5.jpg" /></posts>
             """);
         using var http = new HttpClient(handler);
-        var result = await new RemoteBooruClient(http).SearchAsync(BooruSite.Gelbooru,
+        var result = await new RemoteBooruClient(http).SearchAsync(BooruSite.Safebooru,
             "round_glasses rating:explicit -rating:general ~RATING:q is:nsfw -is:safe -rain", 2, 2,
             ContentRatingFilter.Safe | ContentRatingFilter.Sensitive, Token);
         Uri.UnescapeDataString(handler.Url!.Query).ShouldContain("tags=round_glasses -rain&");

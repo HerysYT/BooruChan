@@ -4,6 +4,8 @@ using Android.OS;
 using System;
 using Avalonia;
 using Avalonia.Android;
+using KinoshitaProductions.BooruNav.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KinoshitaProductions.BooruNav.Android;
 
@@ -37,6 +39,7 @@ public class MainActivity : AvaloniaMainActivity
 
     protected override void OnPause()
     {
+        App.Services?.GetService<ShellViewModel>()?.Current.SaveGallerySessionCheckpoint();
         _resumed = false;
         IsForeground = false;
         ForegroundChanged?.Invoke(false);

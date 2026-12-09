@@ -62,22 +62,23 @@ public sealed class RemoteBooruRatingTests
     }
 
     [Fact]
-    public async Task Selector_overrides_rating_terms_and_excludes_wrong_or_missing_metadata()
+    public async Task Gelbooru_keeps_rating_clauses_and_applies_the_visible_filter()
     {
         using var handler = new Fixture("""
             {"@attributes":{"count":40},"post":[
-              {"id":1,"rating":"general","file_url":"https://fixture.invalid/1.png"},
-              {"id":2,"rating":"sensitive","file_url":"https://fixture.invalid/2.png"},
+              {"id":1,"rating":"sensitive","file_url":"https://fixture.invalid/1.png"},
+              {"id":2,"rating":"questionable","file_url":"https://fixture.invalid/2.png"},
               {"id":3,"rating":"explicit","file_url":"https://fixture.invalid/3.png"},
               {"id":4,"file_url":"https://fixture.invalid/4.png"}]}
             """);
         using var http = new HttpClient(handler);
-        var result = await new RemoteBooruClient(http).SearchAsync(BooruSite.Gelbooru,
-            "round_glasses rating:explicit -rating:general ~RATING:q is:nsfw -rain", 2, 4, ContentRating.Safe, Token);
+        const string query = "round_glasses -rating:general -rain sort:id:desc";
+        var result = await new RemoteBooruClient(http).SearchAsync(BooruSite.Gelbooru, query, 2, 4,
+            ContentRatingFilter.Safe | ContentRatingFilter.Sensitive, Token);
 
-        Uri.UnescapeDataString(handler.Url!.Query).ShouldContain("tags=round_glasses -rain rating:general");
+        Uri.UnescapeDataString(handler.Url!.Query).ShouldContain("tags=" + query + "&");
         result.Posts.Select(post => post.Id).ShouldBe([1u]);
-        result.Posts.Single().Rating.ShouldBe(ContentRating.Safe);
+        result.Posts.Single().Rating.ShouldBe(ContentRating.Sensitive);
         result.HasMore.ShouldBeTrue();
         result.NextOffset.ShouldBe(3);
     }

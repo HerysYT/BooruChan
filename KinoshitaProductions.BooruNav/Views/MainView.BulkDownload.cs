@@ -5,8 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -30,6 +28,7 @@ public partial class MainView
         var posts = model.BulkSelectedPosts.ToArray();
         BulkSaveSelectedButton.Flyout?.Hide();
         int? total = posts.Any(post => post.NeedsAlbumDetails) ? null : posts.Sum(post => post.MediaItems.Count);
+        model.ClearBulkSelection();
         await RunBulkDownloadAsync(model, (retry, token) => BulkMediaDownload.FromPosts(posts, token,
             (post, cancellation) => retry.ExecuteAsync(next => model.ResolveAlbumAsync(post, next), cancellation)),
             total, model.ActiveSite.Name);
@@ -37,7 +36,7 @@ public partial class MainView
 
     private async void OnDownloadBulkTags(object? sender, RoutedEventArgs e)
     {
-        if (Gallery is not { IsFavoritesView: false } model || _downloadCancellation is not null)
+        if (Gallery is not { IsFavoritesView: false } model)
             return;
 
         var text = LocalizationService.Instance;
@@ -62,11 +61,18 @@ public partial class MainView
     }
 
     private async Task RunBulkDownloadAsync(MainViewModel model,
-        Func<DownloadRetry, CancellationToken, IAsyncEnumerable<BulkMediaItem>> items, int? total, string siteName)
+        Func<DownloadRetry, CancellationToken, IAsyncEnumerable<BulkMediaItem>> items, int? total, string siteName,
+        string? queueKey = null)
     {
-        if (_downloadCancellation is not null)
-            return;
+        var sites = model.Sites.ToArray();
+        await EnqueueDownloadAsync(model, cancellation => ExecuteBulkDownloadAsync(model, items, total, siteName,
+            sites, isBulk: queueKey is null, cancellation), queueKey);
+    }
 
+    private async Task ExecuteBulkDownloadAsync(MainViewModel model,
+        Func<DownloadRetry, CancellationToken, IAsyncEnumerable<BulkMediaItem>> items, int? total, string siteName,
+        IReadOnlyList<BooruSite> sites, bool isBulk, CancellationTokenSource cancellation)
+    {
         var text = LocalizationService.Instance;
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanPickFolder: true } storage ||
             App.Services?.GetService<MediaDownloader>() is not { } downloader)
@@ -75,20 +81,23 @@ public partial class MainView
             return;
         }
 
-        using var cancellation = new CancellationTokenSource();
-        _downloadCancellation = cancellation;
         var summary = new BulkDownloadProgress();
-        var sites = model.Sites.ToArray();
         DownloadHistoryOutcome? historyOutcome = null;
+        string? historyName = null;
         string Describe(BulkDownloadProgress counts) => string.Format(text.CurrentLanguage, text.Get("Bulk_Summary"),
             counts.Saved, counts.Skipped, counts.Failed);
 
         try
         {
-            using var folder = await GetDownloadFolderAsync(storage, forcePicker: !UsesDocumentDownloadFolder);
-            if (folder is null) return;
+            using var folder = await GetDownloadFolderAsync(storage, forcePicker: false);
+            if (folder is null)
+            {
+                CancelDownloadQueue();
+                return;
+            }
             cancellation.Token.ThrowIfCancellationRequested();
             var localPath = UsesDocumentDownloadFolder ? null : folder.TryGetLocalPath();
+            var files = await ReadQueueFolderFilesAsync(folder, localPath, cancellation.Token);
             _downloadFolder = localPath;
             model.CanShowDownloadFolder = localPath is not null;
             model.DownloadProgress = 0;
@@ -96,7 +105,7 @@ public partial class MainView
             model.IsDownloading = true;
             historyOutcome = DownloadHistoryOutcome.Failed;
             model.ActionMessage = text.Get("Bulk_Starting");
-            using var background = await StartBackgroundDownloadAsync(cancellation);
+            var background = await StartQueueBackgroundDownloadAsync(cancellation);
             background?.Report(0, total);
 
             var progress = new Progress<BulkDownloadProgress>(counts =>
@@ -116,10 +125,18 @@ public partial class MainView
                 if (model.IsPostBlocked(item.Post)) return BulkDownloadOutcome.Skipped;
                 var original = await ResolveOriginalMediaAsync(item.Post, item.Media, sites, token)
                     .ConfigureAwait(false);
-                return await SaveBulkItemAsync(downloader, folder, localPath, item with { Media = original }, token)
-                    .ConfigureAwait(false);
+                return await SaveBulkItemCoreAsync(downloader, folder, localPath, item with { Media = original }, token,
+                    files, name =>
+                    {
+                        if (!isBulk) historyName = name;
+                        MarkDownloadPresent(folder.Path.AbsoluteUri, name, item.Post);
+                    }).ConfigureAwait(false);
             }, progress, cancellation.Token, retry);
-            model.ActionMessage = Describe(summary);
+            model.ActionMessage = !isBulk && historyName is not null
+                ? summary.Saved > 0
+                    ? string.Format(text.CurrentLanguage, text.Get("Library_DownloadSaved"), historyName)
+                    : text.Get("Library_AlreadyDownloaded")
+                : Describe(summary);
             historyOutcome = summary.Failed == 0 ? DownloadHistoryOutcome.Succeeded : DownloadHistoryOutcome.Failed;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -146,73 +163,82 @@ public partial class MainView
         }
         finally
         {
-            _downloadCancellation = null;
-            model.IsDownloading = false;
             if (historyOutcome is { } outcome)
                 await RecordDownloadHistoryAsync(new DownloadHistoryEntry(DateTimeOffset.UtcNow, siteName,
-                    null, true, outcome, summary.Saved, summary.Skipped, summary.Failed));
+                    historyName, isBulk, outcome, summary.Saved, summary.Skipped, summary.Failed));
         }
     }
 
-    private static async Task<BulkDownloadOutcome> SaveBulkItemAsync(MediaDownloader downloader, IStorageFolder folder,
-        string? localFolder, BulkMediaItem item, CancellationToken token)
+    private static Task<BulkDownloadOutcome> SaveBulkItemAsync(MediaDownloader downloader, IStorageFolder folder,
+        string? localFolder, BulkMediaItem item, CancellationToken token) =>
+        SaveBulkItemCoreAsync(downloader, folder, localFolder, item, token, null, null);
+
+    private static async Task<BulkDownloadOutcome> SaveBulkItemCoreAsync(MediaDownloader downloader, IStorageFolder folder,
+        string? localFolder, BulkMediaItem item, CancellationToken token, DownloadFolderFiles? files,
+        Action<string>? onPresent)
     {
         if (item.Media.HasOriginal != true)
             throw new OriginalMediaUnavailableException();
-        var name = DownloadFileName(item.Post, item.Media, item.MediaNumber);
-        // Two custom catalogs can live under the same hostname and reuse numeric post IDs.
-        if (!BooruSite.IsDefault(item.Post.SiteId))
-            name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(item.Post.SiteId)).AsSpan(0, 6)).ToLowerInvariant() + "-" + name;
+        var name = DownloadFileNames.Canonical(item.Post, item.Media, item.MediaNumber);
+        var existing = await DownloadFileNames.FindExistingAsync(folder, localFolder, item.Post, item.Media,
+            item.MediaNumber, token, files).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            onPresent?.Invoke(existing);
+            return BulkDownloadOutcome.Skipped;
+        }
 
         if (localFolder is not null)
         {
             var path = Path.Combine(localFolder, name);
-            if (File.Exists(path))
-                return BulkDownloadOutcome.Skipped;
             try
             {
                 await SaveMediaFileAsync(downloader, item.Media, path, null, token, overwrite: false).ConfigureAwait(false);
+                onPresent?.Invoke(name);
                 return BulkDownloadOutcome.Saved;
             }
             catch (IOException) when (File.Exists(path))
             {
+                onPresent?.Invoke(name);
                 return BulkDownloadOutcome.Skipped;
             }
         }
 
-        using var existing = await folder.GetFileAsync(name).ConfigureAwait(false);
-        if (existing is not null)
-            return BulkDownloadOutcome.Skipped;
-
-        // A document provider can only open the final file after the original has been validated.
         var temporary = Path.Combine(Path.GetTempPath(), $"booruchan-{Guid.NewGuid():N}.bulk");
+        IStorageFile? file = null;
+        var completed = false;
         try
         {
             await SaveMediaFileAsync(downloader, item.Media, temporary, null, token, overwrite: false).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
-            using var duplicate = await folder.GetFileAsync(name).ConfigureAwait(false);
-            if (duplicate is not null)
-                return BulkDownloadOutcome.Skipped;
-            using var file = await folder.CreateFileAsync(name).ConfigureAwait(false)
-                ?? throw new IOException("The selected folder refused to create the file.");
-            try
+            existing = await DownloadFileNames.FindExistingAsync(folder, null, item.Post, item.Media, item.MediaNumber,
+                token, files).ConfigureAwait(false);
+            if (existing is not null)
             {
-                await using var input = File.OpenRead(temporary);
-                await using var output = await file.OpenWriteAsync().ConfigureAwait(false);
+                onPresent?.Invoke(existing);
+                return BulkDownloadOutcome.Skipped;
+            }
+            file = await folder.CreateFileAsync(name).ConfigureAwait(false)
+                ?? throw new IOException("The selected folder refused to create the file.");
+            await using (var input = File.OpenRead(temporary))
+            await using (var output = await file.OpenWriteAsync().ConfigureAwait(false))
+            {
                 await input.CopyToAsync(output, token).ConfigureAwait(false);
+                if (output.CanSeek) output.SetLength(output.Position);
                 await output.FlushAsync(token).ConfigureAwait(false);
             }
-            catch
-            {
-                try { await file.DeleteAsync().ConfigureAwait(false); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-                throw;
-            }
+            completed = true;
+            onPresent?.Invoke(name);
             return BulkDownloadOutcome.Saved;
         }
         finally
         {
+            if (file is not null && !completed)
+            {
+                try { await file.DeleteAsync().ConfigureAwait(false); }
+                catch (Exception error) { Trace.TraceWarning("Unable to remove incomplete document: {0}", error.GetType().Name); }
+            }
+            DisposeDownloadItem(file);
             try { File.Delete(temporary); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }

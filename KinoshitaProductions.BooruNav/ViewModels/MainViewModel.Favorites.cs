@@ -24,9 +24,7 @@ public partial class MainViewModel
     [ObservableProperty] private bool _isLoadingFavorites;
     [ObservableProperty] private bool _isSavingFavorite;
     [ObservableProperty] private string? _actionMessage;
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanDownloadSelected))]
-    private bool _isDownloading;
+    [ObservableProperty] private bool _isDownloading;
     [ObservableProperty] private double _downloadProgress;
     [ObservableProperty] private bool _downloadIndeterminate;
     [ObservableProperty] private bool _canShowDownloadFolder;
@@ -36,7 +34,6 @@ public partial class MainViewModel
     public string FavoriteAction => _text.Get(IsSelectedFavorite ? "Library_RemoveFavorite" : "Library_AddFavorite");
     public bool CanToggleFavorite => _favorites is not null && HasSelection && !IsSavingFavorite;
     public bool CanTransferFavorites => _favorites is not null && !IsSavingFavorite;
-    public bool CanDownloadSelected => !IsDownloading && SelectedPost is { NeedsAlbumDetails: false };
     public bool IsFavoritesStoragePath(string? path) => path is not null && _favorites?.IsStoragePath(path) == true;
     public bool HasActionMessage => !string.IsNullOrWhiteSpace(ActionMessage);
 
@@ -184,7 +181,9 @@ public partial class MainViewModel
         foreach (var post in favorites)
         {
             _favoriteIds.Add((post.SiteId, post.Id));
-            _favoriteTiles.Add(new GalleryTile(post) { IsFavorite = true });
+            var tile = new GalleryTile(post) { IsFavorite = true };
+            UpdateTileDownloadState(tile);
+            _favoriteTiles.Add(tile);
         }
 
         foreach (var tile in _tiles)

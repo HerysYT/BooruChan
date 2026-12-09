@@ -59,9 +59,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private bool _hasMore;
     [ObservableProperty] private bool _loadFailed;
     [ObservableProperty] private bool _pageScanPaused;
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanDownloadSelected))]
-    private NozomiPost? _selectedPost;
+    [ObservableProperty] private NozomiPost? _selectedPost;
     [ObservableProperty] private NozomiMedia? _selectedMedia;
 
     public bool ShowGalleryProgress => IsFavoritesView ? IsLoadingFavorites : IsLoading;
@@ -264,6 +262,7 @@ public partial class MainViewModel : ViewModelBase
 
     private void AddTile(GalleryTile tile)
     {
+        UpdateTileDownloadState(tile);
         _tiles.Add(tile);
         if (IsPostBlocked(tile.Post) || !MatchesAspect(tile.Post)) return;
         _visibleSearchTiles.Add(tile);
@@ -284,6 +283,7 @@ public partial class MainViewModel : ViewModelBase
 
     private void ApplyPreview(NozomiPost post)
     {
+        RememberDownloadableAlbum(post);
         SelectedPost = post;
         UpdateSelectedTags();
         UpdateSelectedTile();
@@ -348,6 +348,7 @@ public partial class MainViewModel : ViewModelBase
     {
         _mediaIndex = index;
         SelectedMedia = SelectedPost?.MediaItems.ElementAtOrDefault(index);
+        NotifySelectedDownloadState();
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectedSourceName));
         OnPropertyChanged(nameof(SelectedTags));

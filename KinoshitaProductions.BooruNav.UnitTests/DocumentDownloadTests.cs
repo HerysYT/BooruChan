@@ -71,7 +71,7 @@ public sealed class DocumentDownloadTests
         {
             using var cancellation = new CancellationTokenSource();
             var method = typeof(MainView).GetMethod("StartBackgroundDownloadAsync", BindingFlags.NonPublic | BindingFlags.Static)!;
-            var startup = (Task<IBackgroundDownloadSession?>)method.Invoke(null, [cancellation])!;
+            var startup = (Task<IBackgroundDownloadSession?>)method.Invoke(null, [cancellation, null])!;
             (await startup).ShouldBeNull();
             cancellation.IsCancellationRequested.ShouldBeFalse();
         }

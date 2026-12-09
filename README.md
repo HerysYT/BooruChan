@@ -59,7 +59,7 @@ Abra **Tags bloqueadas** no menu da galeria e escolha **Todos os boorus** ou o s
 
 Use o botão de marcador ao lado de **Buscar** para abrir a **Biblioteca de buscas**. Salve uma tag ou uma consulta com várias tags no booru atual. Em **Buscas recentes**, você pode ativar e limpar o histórico de buscas. Em **Downloads**, abra **Histórico de downloads** para ver os arquivos individuais e o resultado de cada lote.
 
-Para baixar posts da galeria, abra **Selecionar posts** pelo ícone de caixa marcada. Marque os posts, clique no ícone de download da faixa de seleção e confirme.
+Para baixar vários posts, segure uma miniatura ou abra **Selecionar posts** pelo ícone de caixa marcada. Marque os posts e toque em **Baixar** para adicioná-los à fila. Use o **X** para sair da seleção. Os arquivos do app que já estão na pasta escolhida aparecem como **Já baixado** e são pulados.
 
 No menu **Download em lote**, use **Baixar tudo das tags**. Digite uma ou mais tags, como `landscape round_glasses`, e escolha uma pasta. O app percorre as páginas disponíveis no booru selecionado com os filtros ativos e salva as mídias originais. Repita o lote na mesma pasta para pular os arquivos já salvos.
 

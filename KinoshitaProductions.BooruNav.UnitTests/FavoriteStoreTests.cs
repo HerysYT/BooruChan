@@ -11,6 +11,7 @@ using KinoshitaProductions.BooruNav.Nozomi;
 using KinoshitaProductions.BooruNav.Localization;
 using KinoshitaProductions.BooruNav.ViewModels;
 using KinoshitaProductions.BooruNav.Views;
+using KinoshitaProductions.BooruNav.Media;
 using Shouldly;
 using Xunit;
 
@@ -205,9 +206,7 @@ public sealed class FavoriteStoreTests : IDisposable
         var uri = new Uri(mediaUrl);
         var media = new NozomiMedia(uri, uri, uri, isVideo, 100, 100, extension);
         var post = new NozomiPost(123, [media], []) { SiteId = site };
-        var method = typeof(MainView).GetMethod("DownloadFileName", BindingFlags.NonPublic | BindingFlags.Static)!;
-
-        var name = (string)method.Invoke(null, [post, media, mediaNumber])!;
+        var name = DownloadFileNames.Legacy(post, media, mediaNumber);
 
         name.ShouldBe(expected);
         name.IndexOfAny(Path.GetInvalidFileNameChars()).ShouldBe(-1);

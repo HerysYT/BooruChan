@@ -15,6 +15,7 @@ using KinoshitaProductions.BooruNav.Boorus;
 using KinoshitaProductions.BooruNav.Controls;
 using KinoshitaProductions.BooruNav.Gallery;
 using KinoshitaProductions.BooruNav.Localization;
+using KinoshitaProductions.BooruNav.Media;
 using KinoshitaProductions.BooruNav.Nozomi;
 using KinoshitaProductions.BooruNav.ViewModels;
 using KinoshitaProductions.BooruNav.Views;
@@ -147,8 +148,6 @@ public class GalleryActionsScreenshots(ITestOutputHelper output)
             if (selection)
             {
                 model.ToggleBulkSelection();
-                foreach (var tile in model.Rows.SelectMany(row => row.Tiles).Take(3))
-                    model.ToggleBulkPost(tile);
             }
             else
             {
@@ -164,6 +163,29 @@ public class GalleryActionsScreenshots(ITestOutputHelper output)
             while (view.GetVisualDescendants().OfType<RemoteImage>().Where(image => image.IsEffectivelyVisible)
                 .Any(image => image.Children.OfType<Image>().Single().Source is null))
                 await Task.Delay(20, deadline.Token);
+            if (selection)
+            {
+                var tiles = model.Rows.SelectMany(row => row.Tiles).Take(4).ToArray();
+                var saved = tiles[1];
+                var savedPost = saved.Post;
+                var fileName = DownloadFileNames.Canonical(savedPost, savedPost.MediaItems[0], null);
+                typeof(MainViewModel).GetMethod("AddDownloadedFile", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .Invoke(model, [fileName, savedPost]);
+                saved.IsDownloaded.ShouldBeTrue();
+                foreach (var tile in tiles)
+                    model.ToggleBulkPost(tile);
+                model.BulkSelectedCount.ShouldBe(3);
+                Dispatcher.UIThread.RunJobs();
+                saved.IsDownloaded.ShouldBeTrue();
+                var savedTile = view.GetVisualDescendants().OfType<Button>()
+                    .Single(button => button.Classes.Contains("tile") &&
+                        button.DataContext is GalleryTile tile && tile.IsDownloaded);
+                savedTile.IsEnabled.ShouldBeFalse();
+                var marker = savedTile.GetVisualDescendants().OfType<Border>()
+                    .Single(border => border.Classes.Contains("downloaded-mark"));
+                marker.Classes.Contains("downloaded").ShouldBeTrue();
+                marker.IsEffectivelyVisible.ShouldBeTrue();
+            }
             var shot = Screenshot.OfWindow(window,
                 $"gallery-actions/Phone{width}.{(selection ? "Selection" : "Options")}", ThemeVariant.Dark);
             using (shot.Frame)
@@ -209,7 +231,11 @@ public class GalleryActionsScreenshots(ITestOutputHelper output)
 
     private sealed class ImageServices(IServiceProvider previous, ImageLoader images) : IServiceProvider
     {
-        public object? GetService(Type serviceType) => serviceType == typeof(ImageLoader) ? images : previous.GetService(serviceType);
+        public object? GetService(Type serviceType)
+        {
+            if (serviceType == typeof(DownloadFolderStore)) return null;
+            return serviceType == typeof(ImageLoader) ? images : previous.GetService(serviceType);
+        }
     }
 
     private sealed class DemoTransport : HttpMessageHandler

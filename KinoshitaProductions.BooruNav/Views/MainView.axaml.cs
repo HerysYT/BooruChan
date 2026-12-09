@@ -29,6 +29,7 @@ public partial class MainView : UserControl
     private Vector _previewSwipe;
     private TopLevel? _touchTopLevel;
     private Button? _previewReturnFocus;
+    private Button? _heldTileButton;
 
     public MainView()
     {
@@ -39,6 +40,7 @@ public partial class MainView : UserControl
         InitializeRatingPicker();
         InitializePreviewVideoControls();
         AddHandler(KeyDownEvent, OnViewKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, (_, _) => _heldTileButton = null, RoutingStrategies.Tunnel);
         SearchBox.PropertyChanged += (_, args) =>
         {
             if (args.Property == TextBox.CaretIndexProperty)
@@ -55,6 +57,7 @@ public partial class MainView : UserControl
                 ObserveRatingModel(Gallery);
                 ObservePagination(Gallery);
                 ObservePreview(Gallery);
+                ObserveDownloadFolderRefresh(Gallery);
             }
         };
     }
@@ -378,8 +381,6 @@ public partial class MainView : UserControl
         }
         SearchTools.ColumnDefinitions = new ColumnDefinitions(phone ? "*,Auto,Auto,Auto" : "*,Auto,Auto");
         Grid.SetRow(BulkSelectionBar, phone ? 5 : 2);
-        if (BulkSaveSelectedButton.Flyout is Flyout confirmation)
-            confirmation.Placement = phone ? PlacementMode.TopEdgeAlignedRight : PlacementMode.BottomEdgeAlignedRight;
         if (phoneChanged)
         {
             MobileGalleryOptionsButton.Flyout?.Hide();
@@ -424,20 +425,44 @@ public partial class MainView : UserControl
     {
         if (ReferenceEquals(e.Source, sender) && sender is Button { DataContext: GalleryTile tile } button)
         {
+            if (ReferenceEquals(_heldTileButton, button))
+            {
+                _heldTileButton = null;
+                e.Handled = true;
+                return;
+            }
             if (Gallery?.IsBulkSelecting == true)
                 Gallery.ToggleBulkPost(tile);
             else
             {
+                RefreshDownloadedFiles();
                 _previewReturnFocus = button;
                 Gallery?.ShowPreview(tile.Post);
             }
         }
     }
 
+    private void OnTileHolding(object? sender, HoldingRoutedEventArgs e)
+    {
+        if (e.HoldingState != HoldingState.Started ||
+            sender is not Button { DataContext: GalleryTile tile } button || Gallery is not { } model)
+            return;
+
+        _heldTileButton = button;
+        RefreshDownloadedFiles();
+        if (!model.IsBulkSelecting)
+            model.ToggleBulkSelection();
+        if (!tile.IsDownloaded && !tile.IsBulkSelected)
+            model.ToggleBulkPost(tile);
+        e.Handled = true;
+    }
+
     private void OnToggleBulkSelection(object? sender, RoutedEventArgs e)
     {
         if (Gallery is not { } model)
             return;
+        if (!model.IsBulkSelecting)
+            RefreshDownloadedFiles();
         model.ToggleBulkSelection();
         (model.IsBulkSelecting ? ClearBulkSelectionButton : BulkSelectButton).Focus();
     }
@@ -514,8 +539,6 @@ public partial class MainView : UserControl
             OnApplyPostTags(sender, e);
         else if (PreviewOptionsButton.Flyout is { IsOpen: true } options)
             options.Hide();
-        else if (BulkSaveSelectedButton.Flyout is { IsOpen: true } confirmation)
-            confirmation.Hide();
         else if (model.IsBulkSelecting)
             OnToggleBulkSelection(sender, e);
         else if (model.HasSelection)
@@ -636,10 +659,11 @@ public partial class MainView : UserControl
         _previewReturnFocus = null;
         ObserveRatingModel(null);
         ObservePagination(null);
+        ObserveDownloadFolderRefresh(null);
         DismissTagSuggestions();
         CancelThumbnailPrefetch();
         if (App.BackgroundDownloads is null)
-            _downloadCancellation?.Cancel();
+            CancelDownloadQueue();
         Gallery?.CancelPending();
         base.OnDetachedFromVisualTree(e);
     }
@@ -656,6 +680,7 @@ public partial class MainView : UserControl
         Gallery?.PrepareGalleryPositionForView();
         ObservePagination(Gallery);
         ObservePreview(Gallery);
+        ObserveDownloadFolderRefresh(Gallery);
         _ = RestoreDownloadFolderAsync();
         if (Gallery is { } model)
             _ = model.RefreshFavoritesAsync();

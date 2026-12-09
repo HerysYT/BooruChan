@@ -1,5 +1,8 @@
+using System.Net;
 using System.Reflection;
 using Avalonia.Platform.Storage;
+using KinoshitaProductions.BooruNav.Media;
+using KinoshitaProductions.BooruNav.Nozomi;
 using KinoshitaProductions.BooruNav.Views;
 using NSubstitute;
 using Shouldly;
@@ -10,37 +13,35 @@ namespace KinoshitaProductions.BooruNav.UnitTests;
 public sealed class RepeatedManualDownloadTests
 {
     [Fact]
-    public async Task Android_manual_download_chooses_a_new_document_name_when_already_saved()
+    public async Task Existing_Android_document_skips_transfer_and_does_not_create_a_numbered_copy()
     {
         var folder = Substitute.For<IStorageFolder>();
         var existing = Substitute.For<IStorageFile>();
-        existing.When(value => value.Dispose()).Do(_ => throw new IOException("Provider closed the document already."));
-        folder.GetFileAsync("image.jpg").Returns(existing);
-        folder.GetFileAsync("image (2).jpg").Returns(existing);
-        folder.GetFileAsync("image (3).jpg").Returns((IStorageFile?)null);
-        var method = PrivateMethod("NextAvailableDocumentNameAsync");
+        existing.When(value => value.Dispose()).Do(_ => throw new IOException("Provider already closed document."));
+        folder.GetFileAsync("nozomi-123.jpg").Returns(existing);
+        using var http = new HttpClient(new UnexpectedNetworkHandler());
 
-        var next = await (Task<string>)method.Invoke(null, [folder, "image.jpg"])!;
+        (await SaveAsync(new MediaDownloader(http), folder, null)).ShouldBe(BulkDownloadOutcome.Skipped);
 
-        next.ShouldBe("image (3).jpg");
         await folder.DidNotReceiveWithAnyArgs().CreateFileAsync(default!);
         await existing.DidNotReceive().DeleteAsync();
     }
 
     [Fact]
-    public void Windows_manual_download_keeps_existing_file_and_chooses_a_new_name()
+    public async Task Existing_Windows_file_skips_transfer_and_preserves_the_original()
     {
         var directory = Directory.CreateTempSubdirectory("booruchan-repeat-");
         try
         {
-            var original = Path.Combine(directory.FullName, "image.jpg");
-            File.WriteAllText(original, "original");
-            File.WriteAllText(Path.Combine(directory.FullName, "image (2).jpg"), "copy");
+            var original = Path.Combine(directory.FullName, "nozomi-123.jpg");
+            await File.WriteAllTextAsync(original, "original", TestContext.Current.CancellationToken);
+            using var http = new HttpClient(new UnexpectedNetworkHandler());
+            var folder = Substitute.For<IStorageFolder>();
 
-            var next = (string)PrivateMethod("NextAvailablePath").Invoke(null, [directory.FullName, "image.jpg"])!;
+            (await SaveAsync(new MediaDownloader(http), folder, directory.FullName)).ShouldBe(BulkDownloadOutcome.Skipped);
 
-            next.ShouldBe(Path.Combine(directory.FullName, "image (3).jpg"));
-            File.ReadAllText(original).ShouldBe("original");
+            (await File.ReadAllTextAsync(original, TestContext.Current.CancellationToken)).ShouldBe("original");
+            directory.GetFiles().Length.ShouldBe(1);
         }
         finally { directory.Delete(recursive: true); }
     }
@@ -49,13 +50,26 @@ public sealed class RepeatedManualDownloadTests
     public void Document_provider_cleanup_failure_does_not_abort_download_completion()
     {
         var file = Substitute.For<IStorageFile>();
-        file.When(value => value.Dispose()).Do(_ => throw new IOException("Provider closed the document already."));
-
+        file.When(value => value.Dispose()).Do(_ => throw new IOException("Provider closed document."));
         Should.NotThrow(() => PrivateMethod("DisposeDownloadItem").Invoke(null, [file]));
-
         file.Received(1).Dispose();
+    }
+
+    private static Task<BulkDownloadOutcome> SaveAsync(MediaDownloader downloader, IStorageFolder folder, string? path)
+    {
+        var url = new Uri("https://fixture.invalid/image.jpg");
+        var media = new NozomiMedia(url, url, url, false, 1, 1, "jpg") { HasOriginal = true };
+        var item = new BulkMediaItem(new NozomiPost(123, [media], []), media, null);
+        return (Task<BulkDownloadOutcome>)PrivateMethod("SaveBulkItemAsync").Invoke(null,
+            [downloader, folder, path, item, TestContext.Current.CancellationToken])!;
     }
 
     private static MethodInfo PrivateMethod(string name) =>
         typeof(MainView).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    private sealed class UnexpectedNetworkHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Existing files must not be downloaded again.");
+    }
 }

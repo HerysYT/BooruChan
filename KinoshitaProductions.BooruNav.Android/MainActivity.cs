@@ -35,6 +35,7 @@ public class MainActivity : AvaloniaMainActivity
         _resumed = true;
         IsForeground = true;
         ForegroundChanged?.Invoke(true);
+        App.Services?.GetService<ShellViewModel>()?.Current.RequestDownloadFolderRefresh();
     }
 
     protected override void OnPause()

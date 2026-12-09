@@ -158,7 +158,7 @@
   <data name="Library_DownloadFailed" xml:space="preserve"><value>Falha no download. Confira a conexão e a pasta de destino e tente novamente.</value></data>
   <data name="Library_DownloadUnavailable" xml:space="preserve"><value>Destino indisponível. Escolha uma pasta local.</value></data>
   <data name="Library_FolderUnavailable" xml:space="preserve"><value>Falha ao abrir a pasta do download.</value></data>
-  <data name="Library_CancelDownload" xml:space="preserve"><value>Cancelar download</value></data>
+  <data name="Library_CancelDownload" xml:space="preserve"><value>Cancelar fila</value></data>
   <data name="Library_ShowFolder" xml:space="preserve"><value>Abrir pasta</value></data>
   <data name="Library_DownloadShortcut" xml:space="preserve"><value>Ctrl+S Baixar</value></data>
   <data name="Library_FavoriteShortcut" xml:space="preserve"><value>Ctrl+D Favoritar</value></data>
@@ -265,4 +265,7 @@
   <data name="Booru_OptionalAdultNotice" xml:space="preserve"><value>Esta fonte opcional pode exibir conteúdo adulto. O filtro inicial mostra posts da categoria Geral.</value></data>
   <data name="Booru_Rule34Notice" xml:space="preserve"><value>O Rule34 pode exibir conteúdo adulto. Informe o ID de usuário e a chave de API da sua conta Rule34.</value></data>
   <data name="Booru_Rule34Account" xml:space="preserve"><value>Abrir opções da conta Rule34</value></data>
+  <data name="Library_AlreadyDownloaded" xml:space="preserve"><value>Já baixado</value></data>
+  <data name="Bulk_AddToQueue" xml:space="preserve"><value>Adicionar à fila</value></data>
+  <data name="Bulk_Queued" xml:space="preserve"><value>{0} na fila</value></data>
 </root>

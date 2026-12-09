@@ -24,7 +24,7 @@ namespace KinoshitaProductions.BooruNav.UiTests;
 public class GalleryActionsTests
 {
     [AvaloniaFact]
-    public async Task Gallery_selection_exposes_download_confirmation_and_can_be_cleared_on_desktop_and_mobile()
+    public async Task Gallery_selection_exposes_queue_action_and_can_be_cleared_on_desktop_and_mobile()
     {
         foreach (var mobile in new[] { false, true })
         {
@@ -72,18 +72,15 @@ public class GalleryActionsTests
                 tile.DataContext.ShouldBeOfType<GalleryTile>().IsBulkSelected.ShouldBeTrue();
                 download.IsEnabled.ShouldBeTrue();
 
-                // A real pointer click runs Button.OnClick, including its Flyout behavior.
-                var point = download.TranslatePoint(new Point(download.Bounds.Width / 2, download.Bounds.Height / 2), window)
-                    .ShouldNotBeNull();
-                window.MouseMove(point);
-                window.MouseDown(point, MouseButton.Left);
-                window.MouseUp(point, MouseButton.Left);
-                Dispatcher.UIThread.RunJobs();
-                download.Flyout.ShouldNotBeNull().IsOpen.ShouldBeTrue();
-                var confirm = view.FindControl<Button>("ConfirmBulkDownloadButton").ShouldNotBeNull();
-                confirm.IsEffectivelyVisible.ShouldBeTrue();
+                download.Flyout.ShouldBeNull();
+                download.GetVisualDescendants().OfType<TextBlock>().Any(text =>
+                    text.Text == LocalizationService.Instance["Library_Download"]).ShouldBeTrue();
                 model.IsDownloading.ShouldBeFalse();
-                download.Flyout.Hide();
+                if (mobile)
+                {
+                    download.Bounds.Height.ShouldBeGreaterThanOrEqualTo(44);
+                    download.Bounds.Right.ShouldBeLessThanOrEqualTo(view.Bounds.Width);
+                }
 
                 Click(view.FindControl<Button>("SelectAllLoadedButton").ShouldNotBeNull());
                 model.BulkSelectedCount.ShouldBe(2);
@@ -98,6 +95,45 @@ public class GalleryActionsTests
             }
             finally { window.Close(); }
         }
+    }
+
+    [AvaloniaFact]
+    public async Task Holding_a_tile_starts_selection_and_release_does_not_open_preview()
+    {
+        using var fixture = new GalleryFixture();
+        var model = fixture.CreateModel();
+        await model.SearchAsync();
+        var view = new MainView { DataContext = model };
+        var window = new Window { Width = 390, Height = 760, Content = view };
+        window.Show();
+        try
+        {
+            var tile = view.FindControl<ScrollViewer>("GalleryScroll").ShouldNotBeNull()
+                .GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("tile"));
+            var holding = (HoldingRoutedEventArgs)Activator.CreateInstance(typeof(HoldingRoutedEventArgs),
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null,
+                [HoldingState.Started, default(Point), PointerType.Touch, null], null)!;
+            tile.RaiseEvent(holding);
+            Dispatcher.UIThread.RunJobs();
+            model.IsBulkSelecting.ShouldBeTrue();
+            model.BulkSelectedCount.ShouldBe(1);
+
+            Click(tile);
+            model.BulkSelectedCount.ShouldBe(1);
+            model.HasSelection.ShouldBeFalse();
+
+            var saved = model.Rows[0].Tiles[1];
+            saved.IsDownloaded = true;
+            model.SelectAllBulkPosts();
+            model.BulkSelectedCount.ShouldBe(1);
+            model.ToggleBulkPost(saved);
+            saved.IsBulkSelected.ShouldBeFalse();
+            model.Rows[0].Tiles[0].IsDownloaded = true;
+            model.PruneBulkSelection();
+            model.BulkSelectedCount.ShouldBe(0);
+            model.IsBulkSelecting.ShouldBeTrue();
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

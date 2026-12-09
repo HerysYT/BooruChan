@@ -13,7 +13,8 @@ public partial class MainViewModel
 
     public int BulkSelectedCount => _bulkSelection.Count;
     public bool HasBulkSelection => BulkSelectedCount > 0;
-    public IReadOnlyList<NozomiPost> BulkSelectedPosts => _bulkSelection.Select(tile => tile.Post).Where(post => !IsPostBlocked(post)).ToArray();
+    public IReadOnlyList<NozomiPost> BulkSelectedPosts => _bulkSelection
+        .Where(tile => !tile.IsDownloaded && !IsPostBlocked(tile.Post)).Select(tile => tile.Post).ToArray();
 
     public void ToggleBulkSelection()
     {
@@ -28,7 +29,7 @@ public partial class MainViewModel
 
     public void ToggleBulkPost(GalleryTile tile)
     {
-        if (IsPostBlocked(tile.Post)) return;
+        if (tile.IsDownloaded || IsPostBlocked(tile.Post)) return;
         if (_bulkSelection.Remove(tile))
             tile.IsBulkSelected = false;
         else
@@ -45,8 +46,19 @@ public partial class MainViewModel
             ToggleBulkSelection();
         foreach (var tile in VisibleTiles)
         {
+            if (tile.IsDownloaded || IsPostBlocked(tile.Post)) continue;
             _bulkSelection.Add(tile);
             tile.IsBulkSelected = true;
+        }
+        NotifyBulkSelection();
+    }
+
+    public void PruneBulkSelection()
+    {
+        foreach (var tile in _bulkSelection.Where(tile => tile.IsDownloaded || IsPostBlocked(tile.Post)).ToArray())
+        {
+            _bulkSelection.Remove(tile);
+            tile.IsBulkSelected = false;
         }
         NotifyBulkSelection();
     }

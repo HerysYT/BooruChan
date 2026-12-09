@@ -58,6 +58,16 @@
         <Style Selector="Button.tile.bulk-selected">
             <Setter Property="AutomationProperties.ItemStatus" Value="{i18n:Translate Bulk_Selected}"/>
         </Style>
+        <Style Selector="Button.tile.downloaded">
+            <Setter Property="AutomationProperties.ItemStatus" Value="{i18n:Translate Library_AlreadyDownloaded}"/>
+        </Style>
+        <Style Selector="Button#DownloadButton.downloaded">
+            <Setter Property="ToolTip.Tip" Value="{i18n:Translate Library_AlreadyDownloaded}"/>
+            <Setter Property="AutomationProperties.Name" Value="{i18n:Translate Library_AlreadyDownloaded}"/>
+        </Style>
+        <Style Selector="views|MainView.bulk-selecting Button.tile.downloaded">
+            <Setter Property="IsEnabled" Value="False"/>
+        </Style>
         <Style Selector="Border.selection-mark">
             <Setter Property="IsVisible" Value="False"/>
             <Setter Property="Background" Value="#DD19151F"/>
@@ -303,6 +313,16 @@
         <Style Selector="views|MainView.phone Border#BulkSelectionBar Button.icon-action">
             <Setter Property="Padding" Value="6,3"/>
         </Style>
+        <Style Selector="Border#BulkSelectionBar Button">
+            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="MinWidth" Value="44"/>
+        </Style>
+        <Style Selector="Border.downloaded-mark">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="views|MainView.bulk-selecting Border.downloaded-mark.downloaded">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
         <Style Selector="views|MainView.phone TextBlock.bulk-selection-caption">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
@@ -496,7 +516,7 @@
                                                  PlaceholderText="landscape round_glasses" AutomationProperties.Name="{i18n:Translate Bulk_Tags}"/>
                                         <TextBlock Text="{i18n:Translate Bulk_QueryHint}" TextWrapping="Wrap" FontSize="12" Foreground="#D7C5E3"/>
                                         <Button x:Name="BulkSaveTagsButton" Click="OnDownloadBulkTags"
-                                                CommandParameter="{Binding #BulkQueryInput.Text}" IsEnabled="{Binding !IsDownloading}"
+                                                CommandParameter="{Binding #BulkQueryInput.Text}"
                                                 Content="{i18n:Translate Bulk_DownloadTags}" HorizontalAlignment="Stretch"/>
                                     </StackPanel>
                                     <Button x:Name="BulkDownloadFolderButton" Classes="gallery-action"
@@ -664,44 +684,27 @@
                 <Button x:Name="ClearBulkSelectionButton" Classes="gallery-action icon-action"
                         Click="OnToggleBulkSelection" ToolTip.Tip="{i18n:Translate Bulk_EndSelection}"
                         AutomationProperties.Name="{i18n:Translate Bulk_EndSelection}">
-                    <StackPanel Classes="phone-action-content">
-                        <PathIcon Width="16" Height="16" Data="{StaticResource CloseIcon}"/>
-                        <TextBlock Classes="phone-only" Text="{i18n:Translate Mobile_Cancel}"/>
-                    </StackPanel>
+                    <PathIcon Width="18" Height="18" Data="{StaticResource CloseIcon}"/>
                 </Button>
                 <StackPanel x:Name="BulkSelectedCount" Grid.Column="1" Orientation="Horizontal" Spacing="7"
                             VerticalAlignment="Center" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite">
                     <TextBlock Classes="bulk-selection-caption" Text="{i18n:Translate Bulk_SelectionCount}" Foreground="#DDD2E5"/>
                     <TextBlock Text="{Binding BulkSelectedCount}" FontWeight="SemiBold" Foreground="#F7DEFF"/>
                     <TextBlock Classes="phone-only" Text="{i18n:Translate Mobile_Selected}" Foreground="#DDD2E5"
-                               FontSize="11" TextTrimming="CharacterEllipsis"/>
+                               FontSize="12" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <Button Grid.Column="2" x:Name="SelectAllLoadedButton" Classes="gallery-action icon-action"
                         Click="OnSelectAllBulkPosts" ToolTip.Tip="{i18n:Translate Bulk_SelectLoaded}"
                         AutomationProperties.Name="{i18n:Translate Bulk_SelectLoaded}">
-                    <StackPanel Classes="phone-action-content">
-                        <PathIcon Width="18" Height="18" Data="{StaticResource SelectAllIcon}"/>
-                        <TextBlock Classes="phone-only" Text="{i18n:Translate Mobile_SelectAll}"/>
-                    </StackPanel>
+                    <PathIcon Width="20" Height="20" Data="{StaticResource SelectAllIcon}"/>
                 </Button>
-                <Button Grid.Column="3" x:Name="BulkSaveSelectedButton" Classes="gallery-action icon-action primary"
-                        IsEnabled="{Binding HasBulkSelection}" ToolTip.Tip="{i18n:Translate Bulk_DownloadSelected}"
-                        AutomationProperties.Name="{i18n:Translate Bulk_DownloadSelected}">
-                    <StackPanel Classes="phone-action-content">
+                <Button Grid.Column="3" x:Name="BulkSaveSelectedButton" Classes="gallery-action primary"
+                        IsEnabled="{Binding HasBulkSelection}" ToolTip.Tip="{i18n:Translate Bulk_AddToQueue}"
+                        Click="OnDownloadBulkSelected" AutomationProperties.Name="{i18n:Translate Bulk_AddToQueue}">
+                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                         <PathIcon Width="18" Height="18" Data="{StaticResource DownloadIcon}"/>
-                        <TextBlock Classes="phone-only" Text="{i18n:Translate Library_Download}"/>
+                        <TextBlock Text="{i18n:Translate Library_Download}" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight">
-                            <StackPanel Spacing="10" MaxWidth="240">
-                                <TextBlock Text="{i18n:Translate Bulk_ConfirmSelection}" TextWrapping="Wrap"/>
-                                <Button x:Name="ConfirmBulkDownloadButton" Classes="gallery-action primary"
-                                        IsEnabled="{Binding !IsDownloading}" Click="OnDownloadBulkSelected"
-                                        Content="{i18n:Translate Library_Download}" HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Center"/>
-                            </StackPanel>
-                        </Flyout>
-                    </Button.Flyout>
                 </Button>
             </Grid>
         </Border>
@@ -725,7 +728,8 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="gallery:GalleryTile">
                                         <Button Classes="tile" Classes.selected="{Binding IsSelected}" Classes.bulk-selected="{Binding IsBulkSelected}"
-                                                Click="OnTileClick">
+                                                Classes.downloaded="{Binding IsDownloaded}" InputElement.IsHoldingEnabled="True"
+                                                Holding="OnTileHolding" Click="OnTileClick">
                                             <Grid ClipToBounds="True">
                                                 <controls:RemoteImage Request="{Binding Image}" DecodeSize="360"
                                                                       IsThumbnail="True" Stretch="UniformToFill"/>
@@ -734,6 +738,15 @@
                                                         Width="26" Height="26" BorderThickness="2" CornerRadius="6">
                                                     <PathIcon Width="15" Height="15" IsVisible="{Binding IsBulkSelected}"
                                                               Foreground="#19151F" Data="{StaticResource CheckIcon}"/>
+                                                </Border>
+                                                <Border Classes="downloaded-mark" Classes.downloaded="{Binding IsDownloaded}" IsHitTestVisible="False"
+                                                        Background="#F0254439" BorderBrush="#A5E7C2" BorderThickness="1"
+                                                        CornerRadius="6" Padding="7,4" Margin="7"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Top">
+                                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                                        <PathIcon Width="15" Height="15" Foreground="#BDF5D4" Data="{StaticResource CheckIcon}"/>
+                                                        <TextBlock Text="{i18n:Translate Library_AlreadyDownloaded}" FontSize="12" Foreground="#E2FFEE"/>
+                                                    </StackPanel>
                                                 </Border>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                             Background="#E6282637" Margin="5" Spacing="2">
@@ -806,6 +819,8 @@
                                 Click="OnCancelDownload" Content="{i18n:Translate Library_CancelDownload}"/>
                         <Button Grid.Column="2" Classes="gallery-action download-feedback-action" IsVisible="{Binding CanShowDownloadFolder}"
                                 Click="OnShowDownloadFolder" Content="{i18n:Translate Library_ShowFolder}"/>
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" IsVisible="{Binding HasQueuedDownloads}"
+                                   Text="{Binding QueuedDownloadLabel}" Foreground="#DDD2E5" FontSize="12"/>
                     </Grid>
                 </Border>
             </StackPanel>
@@ -923,10 +938,17 @@
                               ColumnDefinitions="48,*,*,48" ColumnSpacing="8"/>
                         <UniformGrid x:Name="PreviewActions" Grid.Row="2" Rows="1">
                             <Button x:Name="DownloadButton" Classes="gallery-action icon-action primary" Click="OnDownloadClick"
-                                    Margin="0,0,6,0" IsEnabled="{Binding CanDownloadSelected}" AutomationProperties.Name="{i18n:Translate Library_Download}">
+                                    Classes.downloaded="{Binding IsSelectedMediaDownloaded}" Margin="0,0,6,0"
+                                    IsEnabled="{Binding CanDownloadSelected}" AutomationProperties.Name="{i18n:Translate Library_Download}">
                                 <StackPanel Classes="phone-action-content">
-                                    <PathIcon Width="18" Height="18" Data="{StaticResource DownloadIcon}"/>
-                                    <TextBlock Classes="phone-only" Text="{i18n:Translate Library_Download}"/>
+                                    <Panel Width="18" Height="18">
+                                        <PathIcon IsVisible="{Binding !IsSelectedMediaDownloaded}" Data="{StaticResource DownloadIcon}"/>
+                                        <PathIcon IsVisible="{Binding IsSelectedMediaDownloaded}" Data="{StaticResource CheckIcon}"/>
+                                    </Panel>
+                                    <Panel Classes="phone-only">
+                                        <TextBlock IsVisible="{Binding !IsSelectedMediaDownloaded}" Text="{i18n:Translate Library_Download}"/>
+                                        <TextBlock IsVisible="{Binding IsSelectedMediaDownloaded}" Text="{i18n:Translate Library_AlreadyDownloaded}"/>
+                                    </Panel>
                                 </StackPanel>
                             </Button>
                             <Button x:Name="FavoriteButton" Classes="gallery-action icon-action" Click="OnFavoriteClick"
@@ -1005,6 +1027,8 @@
                         <StackPanel Grid.Row="4" Spacing="5" IsVisible="{Binding HasActionMessage}">
                             <TextBlock Text="{Binding ActionMessage}" TextWrapping="Wrap" Foreground="#E9D5F5"
                                        AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock IsVisible="{Binding HasQueuedDownloads}" Text="{Binding QueuedDownloadLabel}"
+                                       Foreground="#DDD2E5" FontSize="12"/>
                             <ProgressBar Height="3" IsVisible="{Binding IsDownloading}" IsIndeterminate="{Binding DownloadIndeterminate}"
                                          Value="{Binding DownloadProgress}" Foreground="#DFACF8"/>
                             <Button x:Name="PreviewCancelDownloadButton" Classes="gallery-action" IsVisible="{Binding IsDownloading}" HorizontalAlignment="Right"

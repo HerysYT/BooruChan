@@ -238,7 +238,7 @@
   <data name="Library_DownloadFailed" xml:space="preserve"><value>Download failed. Check the connection and destination, then try again.</value></data>
   <data name="Library_DownloadUnavailable" xml:space="preserve"><value>This destination is unavailable. Choose a local folder.</value></data>
   <data name="Library_FolderUnavailable" xml:space="preserve"><value>The download folder could not be opened.</value></data>
-  <data name="Library_CancelDownload" xml:space="preserve"><value>Cancel download</value></data>
+  <data name="Library_CancelDownload" xml:space="preserve"><value>Cancel queue</value></data>
   <data name="Library_ShowFolder" xml:space="preserve"><value>Open folder</value></data>
   <data name="Library_DownloadShortcut" xml:space="preserve"><value>Ctrl+S Download</value></data>
   <data name="Library_FavoriteShortcut" xml:space="preserve"><value>Ctrl+D Favorite</value></data>
@@ -345,4 +345,7 @@
   <data name="Booru_OptionalAdultNotice" xml:space="preserve"><value>This optional source may contain adult content. The initial filter shows General posts.</value></data>
   <data name="Booru_Rule34Notice" xml:space="preserve"><value>Rule34 may contain adult content. Enter a user ID and API key from your Rule34 account.</value></data>
   <data name="Booru_Rule34Account" xml:space="preserve"><value>Open Rule34 account options</value></data>
+  <data name="Library_AlreadyDownloaded" xml:space="preserve"><value>Downloaded</value></data>
+  <data name="Bulk_AddToQueue" xml:space="preserve"><value>Add to queue</value></data>
+  <data name="Bulk_Queued" xml:space="preserve"><value>{0} queued</value></data>
 </root>

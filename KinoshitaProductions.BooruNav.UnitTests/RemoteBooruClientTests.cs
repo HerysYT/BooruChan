@@ -18,6 +18,51 @@ public sealed class RemoteBooruClientTests
     private static readonly BooruSite Dapi = new("Fixture", new Uri("https://fixture.invalid/booru/"), BooruEngine.Dapi);
 
     [Fact]
+    public async Task Video_preview_uses_the_largest_provided_compatible_video_and_keeps_the_original()
+    {
+        using var handler = new FixtureHandler("""
+            [{"id":42,"file_url":"/clip-uhd.webm","image_width":3840,"image_height":2160,
+              "large_file_url":"/still.jpg","sample":{"alternates":{
+                "preview":{"width":1280,"height":720,"urls":["/clip-hd.webm"]},
+                "reduced":{"width":1920,"height":1080,"urls":["/clip-fhd.mp4"]},
+                "oversize":{"width":2560,"height":1440,"urls":["/clip-qhd.mp4"]}}},
+              "media_asset":{"variants":[{"url":"/still.png","width":1920,"height":1080}]}}]
+            """);
+        using var http = new HttpClient(handler);
+
+        var page = await new RemoteBooruClient(http).SearchAsync(
+            Dapi with { Engine = BooruEngine.Danbooru }, "", 0, 30, Token);
+        var media = page.Posts.Single().MediaItems.Single();
+
+        media.IsVideo.ShouldBeTrue();
+        media.MediaUrl.AbsolutePath.ShouldBe("/clip-uhd.webm");
+        media.VideoPreview.ShouldNotBeNull().Url.AbsolutePath.ShouldBe("/clip-fhd.mp4");
+        media.VideoPreview!.Width.ShouldBe(1920);
+        media.VideoPreview.Height.ShouldBe(1080);
+    }
+
+    [Theory]
+    [InlineData("/sample.mp4", 1080, 1920, true)]
+    [InlineData("/sample.mp4", 0, 1920, false)]
+    [InlineData("/sample.mp4", 1440, 2560, false)]
+    [InlineData("/sample.jpg", 1080, 1920, false)]
+    public async Task Dapi_video_samples_require_a_video_and_compatible_dimensions(
+        string path, int width, int height, bool compatible)
+    {
+        using var handler = new FixtureHandler($$"""
+            <posts count="1"><post id="42" file_url="/original.mp4" width="2160" height="3840"
+                sample_url="{{path}}" sample_width="{{width}}" sample_height="{{height}}"/></posts>
+            """, "application/xml");
+        using var http = new HttpClient(handler);
+
+        var page = await new RemoteBooruClient(http).SearchAsync(Dapi, "", 0, 30, Token);
+        var media = page.Posts.Single().MediaItems.Single();
+
+        media.MediaUrl.AbsolutePath.ShouldBe("/original.mp4");
+        (media.VideoPreview?.Url.AbsolutePath == path).ShouldBe(compatible);
+    }
+
+    [Fact]
     public async Task Display_only_posts_keep_the_preview_and_explicitly_lack_an_original()
     {
         using var handler = new FixtureHandler("""

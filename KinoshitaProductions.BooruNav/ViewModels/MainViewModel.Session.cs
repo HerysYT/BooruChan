@@ -65,6 +65,13 @@ public partial class MainViewModel
             AspectFilter != GalleryAspectFilter.None && (!SupportsRatings || ContentRatings.GetSelection(ActiveSite) != ContentRatingFilter.None))
         {
             _nextOffset = 0;
+            _firstOffset = 0;
+            _tiles.Clear();
+            _visibleSearchTiles.Clear();
+            _seen.Clear();
+            _postPageOffsets.Clear();
+            RebuildRows();
+            NotifyPreviousPageState();
             HasMore = true;
             await LoadNextAsync();
             if (generation != _galleryGeneration) return true;
@@ -78,6 +85,12 @@ public partial class MainViewModel
 
         var anchor = _visibleSearchTiles.FindIndex(tile => tile.Post.Id == saved.PostId);
         if (anchor < 0) anchor = Math.Min(saved.IndexInPage, _visibleSearchTiles.Count - 1);
+        var anchorId = _visibleSearchTiles[anchor].Post.Id;
+        // Provide room to scroll upward immediately, even when the saved post starts its page.
+        // Earlier pages continue loading only as the reader moves toward the top.
+        await LoadPreviousCoreAsync(maxPages: 1, preservePosition: false);
+        if (generation != _galleryGeneration) return true;
+        anchor = _visibleSearchTiles.FindIndex(tile => tile.Post.Id == anchorId);
         // One following page gives the viewport room to place a near-bottom anchor at the top.
         if (HasMore && _visibleSearchTiles.Count - anchor < Columns * 4)
         {

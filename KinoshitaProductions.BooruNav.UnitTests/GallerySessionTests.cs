@@ -20,7 +20,7 @@ public sealed class GallerySessionTests : IDisposable
     private GallerySessionStore Store => new(StorePath);
 
     [Fact]
-    public async Task Resume_starts_at_saved_page_and_anchors_by_post_without_replaying_previous_pages()
+    public async Task Resume_fetches_one_previous_page_and_keeps_the_saved_post_as_anchor()
     {
         await Store.SaveAsync(new(BooruSite.Safebooru.Id, "blue_sky", 17, 1714, 13, 0.25));
         using var handler = new PagesHandler();
@@ -29,12 +29,14 @@ public sealed class GallerySessionTests : IDisposable
         var model = Model(nozomi, http);
         await model.InitializeBoorusAsync();
         model.Query.ShouldBe("blue_sky");
-        handler.Requests.Count.ShouldBe(1);
+        handler.Requests.Count.ShouldBe(2);
         handler.Requests[0].Query.ShouldContain("pid=17");
+        handler.Requests[1].Query.ShouldContain("pid=16");
         model.IsRestoringGallery.ShouldBeTrue();
         var restored = -1;
         model.ApplyPendingGalleryPosition((index, fraction) => { restored = index; fraction.ShouldBe(0.25); });
-        restored.ShouldBe(13);
+        restored.ShouldBe(43);
+        model.CanLoadPrevious.ShouldBeTrue();
         model.IsRestoringGallery.ShouldBeFalse();
         await model.FlushGallerySessionAsync();
     }
@@ -80,8 +82,8 @@ public sealed class GallerySessionTests : IDisposable
         await restarted.InitializeBoorusAsync();
         var index = -1;
         restarted.ApplyPendingGalleryPosition((value, _) => index = value);
-        index.ShouldBe(8);
-        handler.Requests.Count.ShouldBe(1);
+        index.ShouldBe(38);
+        handler.Requests.Count.ShouldBe(2);
         await restarted.FlushGallerySessionAsync();
     }
 
@@ -120,6 +122,103 @@ public sealed class GallerySessionTests : IDisposable
         model.IsRestoringGallery.ShouldBeFalse();
         await model.FlushGallerySessionAsync();
         (await Store.LoadAsync()).ShouldNotBeNull().Query.ShouldBe("new_query");
+    }
+
+    [Fact]
+    public async Task Earlier_pages_preserve_the_visible_post_and_do_not_rewind_forward_pagination()
+    {
+        await Store.SaveAsync(new(BooruSite.Safebooru.Id, "blue_sky", 3, 301));
+        using var handler = new PagesHandler();
+        using var http = new HttpClient(handler);
+        using var nozomi = new NozomiClient();
+        var model = Model(nozomi, http);
+        await model.InitializeBoorusAsync();
+        model.ApplyPendingGalleryPosition((index, _) => index.ShouldBe(30));
+        model.CaptureGalleryPosition(0, 0.4);
+        await model.LoadPreviousAsync();
+        handler.Requests[^1].Query.ShouldContain("pid=1");
+        model.ApplyPendingGalleryPosition((index, fraction) =>
+        {
+            index.ShouldBe(30);
+            fraction.ShouldBe(0.4);
+            model.Rows.SelectMany(row => row.Tiles).ElementAt(index).Post.Id.ShouldBe((uint)201);
+        });
+        await model.LoadNextAsync();
+        handler.Requests[^1].Query.ShouldContain("pid=4");
+        model.Rows.SelectMany(row => row.Tiles).Select(tile => tile.Post.Id).ShouldBe(
+            Enumerable.Range(1, 4).SelectMany(page => Enumerable.Range(1, 30).Select(index => (uint)(page * 100 + index))));
+        await model.LoadPreviousAsync();
+        handler.Requests[^1].Query.ShouldContain("pid=0");
+        model.CanLoadPrevious.ShouldBeFalse();
+        model.ApplyPendingGalleryPosition((_, _) => { });
+        await model.FlushGallerySessionAsync();
+        (await Store.LoadAsync()).ShouldNotBeNull().PostId.ShouldBe((uint)201);
+    }
+
+    [Fact]
+    public async Task Earlier_filtered_pages_are_scanned_in_bounded_batches_and_can_continue()
+    {
+        await Store.SaveAsync(new(BooruSite.Safebooru.Id, "blue_sky", 17, 1714, 13, AspectFilter: (int)GalleryAspectFilter.Portrait));
+        using var handler = new PagesHandler { OnlyPortraitPage = 17 };
+        using var http = new HttpClient(handler);
+        using var nozomi = new NozomiClient();
+        var model = Model(nozomi, http);
+        await model.InitializeBoorusAsync();
+        model.ApplyPendingGalleryPosition((index, _) => index.ShouldBe(13));
+        model.ShowPreviousPageAction.ShouldBeTrue();
+        handler.Requests.Count.ShouldBe(2);
+        await model.LoadPreviousAsync();
+        handler.Requests.Count.ShouldBe(5);
+        handler.Requests[^1].Query.ShouldContain("pid=13");
+        model.ShowPreviousPageAction.ShouldBeTrue();
+        model.IsRestoringGallery.ShouldBeFalse();
+        model.Rows.SelectMany(row => row.Tiles).Count().ShouldBe(30);
+        await model.LoadPreviousAsync();
+        handler.Requests.Count.ShouldBe(8);
+        handler.Requests[^1].Query.ShouldContain("pid=10");
+        await model.FlushGallerySessionAsync();
+    }
+
+    [Fact]
+    public async Task Earlier_page_failure_can_retry_without_losing_the_current_results()
+    {
+        await Store.SaveAsync(new(BooruSite.Safebooru.Id, "blue_sky", 17, 1714, 13));
+        using var handler = new PagesHandler { FailPage = 16 };
+        using var http = new HttpClient(handler);
+        using var nozomi = new NozomiClient();
+        var model = Model(nozomi, http);
+        await model.InitializeBoorusAsync();
+        model.ApplyPendingGalleryPosition((index, _) => index.ShouldBe(13));
+        model.ShowPreviousPageAction.ShouldBeTrue();
+        model.LoadFailed.ShouldBeFalse();
+        handler.FailPage = -1;
+        await model.LoadPreviousAsync();
+        model.ApplyPendingGalleryPosition((index, _) => index.ShouldBe(43));
+        model.ShowPreviousPageAction.ShouldBeFalse();
+        model.Rows.SelectMany(row => row.Tiles).Count().ShouldBe(60);
+        await model.FlushGallerySessionAsync();
+    }
+
+    [Fact]
+    public async Task New_search_discards_an_earlier_page_response_already_in_flight()
+    {
+        await Store.SaveAsync(new(BooruSite.Safebooru.Id, "old_query", 3, 301));
+        using var handler = new PagesHandler { HoldPage = 1 };
+        using var http = new HttpClient(handler);
+        using var nozomi = new NozomiClient();
+        var model = Model(nozomi, http);
+        await model.InitializeBoorusAsync();
+        model.ApplyPendingGalleryPosition((_, _) => { });
+        var previous = model.LoadPreviousAsync();
+        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        model.Query = "new_query";
+        await model.SearchAsync();
+        handler.Release.TrySetResult();
+        await previous;
+        model.ApplyPendingGalleryPosition((_, _) => throw new InvalidOperationException("Stale page moved the gallery."));
+        model.Rows.SelectMany(row => row.Tiles).Select(tile => tile.Post.Id).ShouldBe(Enumerable.Range(1, 30).Select(id => (uint)id));
+        model.CanLoadPrevious.ShouldBeFalse();
+        await model.FlushGallerySessionAsync();
     }
 
     [Fact]
@@ -166,6 +265,8 @@ public sealed class GallerySessionTests : IDisposable
         public List<Uri> Requests { get; } = [];
         public int EmptyPage { get; init; } = -1;
         public int HoldPage { get; init; } = -1;
+        public int FailPage { get; set; } = -1;
+        public int OnlyPortraitPage { get; init; } = -1;
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -175,6 +276,7 @@ public sealed class GallerySessionTests : IDisposable
             Requests.Add(uri);
             var match = Regex.Match(uri.Query, @"(?:\?|&)pid=(\d+)");
             var page = int.Parse(match.Groups[1].Value);
+            if (page == FailPage) throw new HttpRequestException("Fixture failure.");
             if (page == HoldPage)
             {
                 Started.TrySetResult();
@@ -184,7 +286,8 @@ public sealed class GallerySessionTests : IDisposable
             var posts = page == EmptyPage ? [] : Enumerable.Range(1, 30).Select(index => new
             {
                 id = page * 100 + index, file_url = "https://fixture.invalid/image.png",
-                preview_url = "https://fixture.invalid/thumb.png", width = 600, height = 800, rating = "s"
+                preview_url = "https://fixture.invalid/thumb.png", width = 600,
+                height = OnlyPortraitPage < 0 || page == OnlyPortraitPage ? 800 : 400, rating = "s"
             }).ToArray();
             return new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(posts), Encoding.UTF8, "application/json") };
         }

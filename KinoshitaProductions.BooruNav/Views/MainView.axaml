@@ -773,6 +773,10 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
+            <Button x:Name="PreviousPageButton" Classes="gallery-action" HorizontalAlignment="Center"
+                    VerticalAlignment="Top" Margin="8" IsVisible="False"
+                    IsEnabled="{Binding !IsLoading}" Content="{i18n:Translate Gallery_LoadPrevious}"
+                    Click="OnPreviousPageClick"/>
             <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center"
                         MaxWidth="410" Margin="18" Spacing="12">
                 <TextBlock Text="{Binding Status}" TextWrapping="Wrap" TextAlignment="Center"

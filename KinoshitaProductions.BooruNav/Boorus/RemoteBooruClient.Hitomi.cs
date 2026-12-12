@@ -103,6 +103,7 @@ public sealed partial class RemoteBooruClient
         {
             SiteId = BooruSite.Hitomi.Id,
             SourcePage = new Uri(BooruSite.Hitomi.BaseUri, FormattableString.Invariant($"reader/{id}.html")),
+            Title = JsonString(gallery, "title"),
             TagCategories = tags
         };
     }

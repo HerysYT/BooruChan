@@ -10,7 +10,11 @@ public sealed record NozomiMedia(Uri ThumbnailUrl, Uri PreviewUrl, Uri MediaUrl,
 {
     // Missing on older favorites. Refresh their metadata before trusting the download URL.
     public bool? HasOriginal { get; init; }
+
+    public VideoPreview? VideoPreview { get; init; }
 }
+
+public sealed record VideoPreview(Uri Url, int Width, int Height);
 
 public sealed record NozomiPost(uint Id, IReadOnlyList<NozomiMedia> MediaItems, IReadOnlyList<string> Tags)
 {
@@ -18,6 +22,9 @@ public sealed record NozomiPost(uint Id, IReadOnlyList<NozomiMedia> MediaItems, 
     public bool NeedsAlbumDetails { get; init; }
     public string SiteId { get; init; } = "https://nozomi.la/";
     public Uri? SourcePage { get; init; }
+    // Album name from gallery sites such as Hitomi.la; names the download folder.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Title { get; init; }
     public ContentRating Rating { get; init; } = ContentRating.Unknown;
     public IReadOnlyDictionary<string, TagCategory> TagCategories { get; init; } = new Dictionary<string, TagCategory>();
     public Uri ThumbnailUrl => MediaItems[0].ThumbnailUrl;

@@ -107,6 +107,9 @@ public partial class MainViewModel : ViewModelBase
         _activeQuery = Query?.Trim() ?? "";
         BeginGallerySession(saved);
         _nextOffset = saved?.PageOffset ?? 0;
+        _firstOffset = _nextOffset;
+        _previousPageNeedsAction = false;
+        NotifyPreviousPageState();
         _pagesWithoutNewPosts = 0;
         PageScanPaused = false;
         _tiles.Clear();

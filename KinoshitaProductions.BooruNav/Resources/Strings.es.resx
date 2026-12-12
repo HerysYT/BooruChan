@@ -348,4 +348,7 @@
   <data name="Library_AlreadyDownloaded" xml:space="preserve"><value>Ya descargado</value></data>
   <data name="Bulk_AddToQueue" xml:space="preserve"><value>Añadir a la cola</value></data>
   <data name="Bulk_Queued" xml:space="preserve"><value>{0} en cola</value></data>
+  <data name="Gallery_LoadPrevious" xml:space="preserve"><value>Cargar resultados anteriores</value></data>
+  <data name="Player_PreparingVideo1080" xml:space="preserve"><value>Preparando reproducción en 1080p…</value></data>
+  <data name="Player_VideoOriginalFallback" xml:space="preserve"><value>No se pudo reducir el vídeo. Cargando el original…</value></data>
 </root>

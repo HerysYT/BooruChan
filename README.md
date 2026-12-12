@@ -11,7 +11,7 @@ Fork de [KinoshitaProductions.BooruNav.NET](https://github.com/KinoshitaProducti
 - **Windows x64**. Extraia o pacote inteiro e abra `Booruちゃん.exe`. O runtime e o player VLC acompanham o pacote.
 - **Android 12 ou mais recente**. Instale o APK. O pacote de teste usa assinatura de desenvolvimento. Vídeos tocam dentro do app. A opção de abrir a imagem original usa o navegador.
 
-A galeria abre no Safebooru na primeira execução. O seletor mantém as tags da busca ao trocar de booru. Use o **X** no campo para limpar as tags. No Windows, use **Ctrl+Z** para desfazer. Role até perto do fim da galeria para carregar mais posts automaticamente. Use sublinhado dentro de tags compostas, como `round_glasses`, e separe tags diferentes com espaços.
+A galeria abre no Safebooru na primeira execução. O seletor mantém as tags da busca ao trocar de booru. Use o **X** no campo para limpar as tags. No Windows, use **Ctrl+Z** para desfazer. Role até perto do fim da galeria para carregar mais posts automaticamente. Use sublinhado dentro de tags compostas, como `round_glasses`, e separe tags diferentes com espaços. Ao reabrir o app, a galeria volta à última busca e posição. Role para cima para recuperar os resultados anteriores.
 
 ### Sites compatíveis
 
@@ -48,6 +48,8 @@ Em telas estreitas no Android, **Explorar** e **Favoritos** ficam na barra infer
 Abra um post para reproduzir o GIF no Windows ou no Android. As miniaturas da galeria ficam estáticas. Os downloads individuais e em lote preservam o formato e a resolução do arquivo original disponibilizado pelo site. Se o original estiver indisponível, o app informa a falha.
 
 O visualizador ocupa a área do app. Em telas estreitas, as setas dos posts, **Baixar** e **Favoritar** ficam abaixo da mídia. **Tags** e **Mais** ficam no topo. Toque no ícone de áudio para alternar o mudo e use o slider ao lado para ajustar o volume, que é salvo no perfil. Vídeos começam automaticamente e no mudo. Abra **Mais → Iniciar vídeos no mudo** para mudar essa preferência.
+
+No Android, vídeos maiores que 1080p usam uma versão menor oferecida pelo site ou uma cópia temporária preparada no aparelho. A preparação exibe progresso e o tempo depende do tamanho do vídeo e do celular. Se a conversão falhar, o app tenta reproduzir o original. Baixar continua salvando o arquivo original.
 
 Use **Adicionar booru** e informe o domínio, como `exemplo.org`. O app acrescenta HTTPS, detecta DAPI ou Danbooru e usa o domínio como nome se o campo estiver vazio. Sites com API pública funcionam com as credenciais em branco. Quando o site exigir autenticação, abra **Configurar** para informar seu usuário ou ID e sua chave. Se a detecção falhar, o tipo de API pode ser escolhido manualmente.
 

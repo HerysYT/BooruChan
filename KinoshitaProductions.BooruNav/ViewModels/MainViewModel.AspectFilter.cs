@@ -45,6 +45,7 @@ public partial class MainViewModel
             UpdateSearchResultsStatus();
         OnPropertyChanged(nameof(AspectFilter));
         OnPropertyChanged(nameof(CanShowMore));
+        NotifyPreviousPageState();
     }
 
     private bool MatchesAspect(NozomiPost post)

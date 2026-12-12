@@ -173,6 +173,23 @@ public partial class MainView
         string? localFolder, BulkMediaItem item, CancellationToken token) =>
         SaveBulkItemCoreAsync(downloader, folder, localFolder, item, token, null, null);
 
+    private static readonly SemaphoreSlim AlbumFolderGate = new(1, 1);
+
+    private static async Task<IStorageFolder> OpenAlbumFolderAsync(IStorageFolder parent, string? localParent, string name)
+    {
+        // Pages of one album download in parallel; serialize so a document provider never makes "name (1)".
+        await AlbumFolderGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (localParent is not null)
+                Directory.CreateDirectory(Path.Combine(localParent, name));
+            return await parent.GetFolderAsync(name).ConfigureAwait(false)
+                ?? await parent.CreateFolderAsync(name).ConfigureAwait(false)
+                ?? throw new IOException("The selected folder refused to create the album folder.");
+        }
+        finally { AlbumFolderGate.Release(); }
+    }
+
     private static async Task<BulkDownloadOutcome> SaveBulkItemCoreAsync(MediaDownloader downloader, IStorageFolder folder,
         string? localFolder, BulkMediaItem item, CancellationToken token, DownloadFolderFiles? files,
         Action<string>? onPresent)
@@ -186,6 +203,23 @@ public partial class MainView
         {
             onPresent?.Invoke(existing);
             return BulkDownloadOutcome.Skipped;
+        }
+
+        // Hitomi.la albums go into their own folder; the root check above still finds older loose saves.
+        using var albumFolder = DownloadFileNames.AlbumFolder(item.Post) is { } album
+            ? await OpenAlbumFolderAsync(folder, localFolder, album).ConfigureAwait(false)
+            : null;
+        if (albumFolder is not null)
+        {
+            folder = albumFolder;
+            localFolder = localFolder is null ? null : Path.Combine(localFolder, albumFolder.Name);
+            existing = await DownloadFileNames.FindExistingAsync(folder, localFolder, item.Post, item.Media,
+                item.MediaNumber, token, files).ConfigureAwait(false);
+            if (existing is not null)
+            {
+                onPresent?.Invoke(existing);
+                return BulkDownloadOutcome.Skipped;
+            }
         }
 
         if (localFolder is not null)

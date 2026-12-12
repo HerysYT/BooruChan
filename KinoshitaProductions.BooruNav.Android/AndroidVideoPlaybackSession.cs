@@ -23,9 +23,16 @@ internal sealed class AndroidVideoPlaybackSession : IVideoPlaybackSession
     private readonly Handler _handler;
     private readonly AndroidVideoSurface _surface;
     private readonly Timer _timer;
+    private readonly CancellationTokenSource _lifetime = new();
     private MediaPlayer? _player;
     private NativeSurface? _display;
     private Uri? _source;
+    private NozomiMedia? _media;
+    private CancellationTokenSource? _preparation;
+    private bool _usingPreview;
+    private bool _previewFailed;
+    private bool _reductionAttempted;
+    private string? _statusKey;
     private volatile Task? _disposeTask;
     private bool _prepared;
     private bool _rendered;
@@ -48,13 +55,98 @@ internal sealed class AndroidVideoPlaybackSession : IVideoPlaybackSession
     public Control Surface => _surface;
     public event Action<VideoPlaybackState>? StateChanged;
 
-    public Task StartAsync(Uri source, int volume) => RunAsync(() =>
+    public Task StartAsync(Uri source, int volume) =>
+        StartAsync(new NozomiMedia(source, source, source, true, 0, 0, ""), volume);
+
+    public Task StartAsync(NozomiMedia media, int volume) => RunAsync(() =>
     {
-        _source = source;
+        _media = media;
+        _previewFailed = false;
+        _reductionAttempted = false;
         _volume = Math.Clamp(volume, 0, 100);
         _paused = false;
-        PreparePlayer();
+        BeginPreparation();
     });
+
+    private void BeginPreparation()
+    {
+        CancelPreparation();
+        ReleasePlayer();
+        _source = null;
+        _usingPreview = false;
+        _bufferProgress = null;
+        _phase = VideoPlaybackPhase.Loading;
+        if (_media is not { } media) return;
+        _statusKey = null;
+        if (!_previewFailed && media.VideoPreview is { Width: > 0, Height: > 0 } preview &&
+            !VideoPlaybackSize.NeedsReduction(preview.Width, preview.Height))
+        {
+            _source = preview.Url;
+            _usingPreview = true;
+        }
+        else if (VideoPlaybackSize.NeedsReduction(media.Width, media.Height))
+        {
+            _statusKey = "Player_PreparingVideo1080";
+            Publish();
+            if (!_foreground) return;
+            var preparation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            _preparation = preparation;
+            _reductionAttempted = true;
+            _ = PrepareReducedAsync(media, preparation);
+            return;
+        }
+        else _source = media.MediaUrl;
+        PreparePlayer();
+    }
+
+    private async Task PrepareReducedAsync(NozomiMedia media, CancellationTokenSource preparation)
+    {
+        try
+        {
+            var source = await Task.Run(() => AndroidVideoProxy.GetOrCreateAsync(media.MediaUrl, progress =>
+            {
+                _ = RunAsync(() =>
+                {
+                    if (!ReferenceEquals(_preparation, preparation) || preparation.IsCancellationRequested) return;
+                    _bufferProgress = progress;
+                    Publish();
+                });
+            }, preparation.Token)).ConfigureAwait(false);
+            await RunAsync(() =>
+            {
+                if (!ReferenceEquals(_preparation, preparation) || preparation.IsCancellationRequested) return;
+                _preparation = null;
+                _statusKey = null;
+                _source = source;
+                PreparePlayer();
+            }).ConfigureAwait(false);
+        }
+        catch (System.OperationCanceledException) when (preparation.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceWarning("1080p preparation failed: {0}", error.GetType().Name);
+            await RunAsync(() =>
+            {
+                if (!ReferenceEquals(_preparation, preparation) || preparation.IsCancellationRequested) return;
+                _preparation = null;
+                _statusKey = "Player_VideoOriginalFallback";
+                _source = media.MediaUrl;
+                PreparePlayer();
+            }).ConfigureAwait(false);
+        }
+        finally { preparation.Dispose(); }
+    }
+
+    private void CancelPreparation()
+    {
+        var preparation = _preparation;
+        _preparation = null;
+        if (preparation is not null)
+        {
+            try { preparation.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
+    }
 
     public Task SetVolumeAsync(int volume) => RunAsync(() =>
     {
@@ -66,7 +158,7 @@ internal sealed class AndroidVideoPlaybackSession : IVideoPlaybackSession
     {
         _paused = paused;
         if (!paused && _phase == VideoPlaybackPhase.Failed)
-            PreparePlayer();
+            BeginPreparation();
         else if (_prepared)
         {
             if (!paused && _phase == VideoPlaybackPhase.Ended)
@@ -123,6 +215,14 @@ internal sealed class AndroidVideoPlaybackSession : IVideoPlaybackSession
     {
         if (!ReferenceEquals(sender, _player))
             return;
+        if (!_reductionAttempted && _media is { } media &&
+            VideoPlaybackSize.NeedsReduction(_player!.VideoWidth, _player.VideoHeight))
+        {
+            _previewFailed = true;
+            _media = media with { Width = _player.VideoWidth, Height = _player.VideoHeight };
+            BeginPreparation();
+            return;
+        }
         _prepared = true;
         _surface.SetVideoSize(_player!.VideoWidth, _player.VideoHeight);
         ApplyPlayback();
@@ -158,6 +258,12 @@ internal sealed class AndroidVideoPlaybackSession : IVideoPlaybackSession
     {
         e.Handled = true;
         if (!ReferenceEquals(sender, _player)) return;
+        if (_usingPreview)
+        {
+            _previewFailed = true;
+            BeginPreparation();
+            return;
+        }
         _prepared = false;
         _phase = VideoPlaybackPhase.Failed;
         Publish();
@@ -192,6 +298,12 @@ internal sealed class AndroidVideoPlaybackSession : IVideoPlaybackSession
     private void OnForegroundChanged(bool foreground) => _ = RunAsync(() =>
     {
         _foreground = foreground;
+        if (!foreground) CancelPreparation();
+        else if (_source is null && _media is not null && _preparation is null)
+        {
+            BeginPreparation();
+            return;
+        }
         if (_phase != VideoPlaybackPhase.Ended)
             ApplyPlayback();
     });
@@ -214,7 +326,7 @@ internal sealed class AndroidVideoPlaybackSession : IVideoPlaybackSession
         var position = _prepared ? Math.Max(0, _player?.CurrentPosition ?? 0) : 0;
         var duration = _prepared ? Math.Max(0, _player?.Duration ?? 0) : 0;
         StateChanged?.Invoke(new VideoPlaybackState(_phase,
-            TimeSpan.FromMilliseconds(position), TimeSpan.FromMilliseconds(duration), _bufferProgress));
+            TimeSpan.FromMilliseconds(position), TimeSpan.FromMilliseconds(duration), _bufferProgress, _statusKey));
     }
 
     private Task RunAsync(Action operation, bool runWhileClosing = false)
@@ -253,6 +365,8 @@ internal sealed class AndroidVideoPlaybackSession : IVideoPlaybackSession
             _player?.SetSurface(null);
             _display?.Dispose();
             _display = new NativeSurface(texture);
+            if (_preparation is not null || _source is null)
+                return;
             if (_player is null || _phase == VideoPlaybackPhase.Failed)
                 PreparePlayer();
             else
@@ -306,6 +420,8 @@ internal sealed class AndroidVideoPlaybackSession : IVideoPlaybackSession
         lock (_queueGate)
         {
             if (_disposeTask is not null) return new ValueTask(_disposeTask);
+            // Cancellation callbacks only schedule work. Native cleanup remains on the media thread.
+            _lifetime.Cancel();
             MainActivity.ForegroundChanged -= OnForegroundChanged;
             _timer.Dispose();
             var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -315,6 +431,7 @@ internal sealed class AndroidVideoPlaybackSession : IVideoPlaybackSession
                 _thread.Join();
                 _handler.Dispose();
                 _thread.Dispose();
+                _lifetime.Dispose();
             });
             void ReleaseNativeResources()
             {

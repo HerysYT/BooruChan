@@ -45,6 +45,7 @@ public partial class MainViewModel
         ClearBulkSelection();
         OnPropertyChanged(nameof(CanShowMore));
         OnPropertyChanged(nameof(ShowGalleryProgress));
+        NotifyPreviousPageState();
     }
 
     partial void OnIsLoadingFavoritesChanged(bool value) => OnPropertyChanged(nameof(ShowGalleryProgress));

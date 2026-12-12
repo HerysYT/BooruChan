@@ -259,6 +259,7 @@ public sealed partial class RemoteBooruClient(HttpClient client)
                         row.TryAdd(field + "_" + part, value);
                 }
             }
+            AddVideoPreviewFields(post, row);
             if (post.TryGetProperty("tags", out var tags) && tags.ValueKind == JsonValueKind.Array)
                 row["tags"] = string.Join(" ", tags.EnumerateArray().Where(tag => tag.ValueKind == JsonValueKind.String).Select(tag => tag.GetString()));
         }
@@ -336,7 +337,11 @@ public sealed partial class RemoteBooruClient(HttpClient client)
                 categories[tag] = category;
         }
         tags = tags.Concat(categories.Keys).Distinct(StringComparer.Ordinal).ToArray();
-        var media = new NozomiMedia(thumbnail, preview, file, video, width, height, extension) { HasOriginal = hasOriginal };
+        var media = new NozomiMedia(thumbnail, preview, file, video, width, height, extension)
+        {
+            HasOriginal = hasOriginal,
+            VideoPreview = video ? ParseVideoPreview(baseUri, fields) : null
+        };
         return new NozomiPost(id, [media], tags)
         {
             SiteId = site.Id,
@@ -355,6 +360,50 @@ public sealed partial class RemoteBooruClient(HttpClient client)
         if (uri.Scheme == Uri.UriSchemeHttp)
             uri = new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = uri.IsDefaultPort ? -1 : uri.Port }.Uri;
         return uri;
+    }
+
+    private static VideoPreview? ParseVideoPreview(Uri baseUri, Dictionary<string, string> fields)
+    {
+        var address = MediaUri(baseUri, fields.GetValueOrDefault("video_preview_url") ?? fields.GetValueOrDefault("sample_url"));
+        int width = ParseCount(fields.GetValueOrDefault("video_preview_width") ?? fields.GetValueOrDefault("sample_width")) ?? 0;
+        int height = ParseCount(fields.GetValueOrDefault("video_preview_height") ?? fields.GetValueOrDefault("sample_height")) ?? 0;
+        return address is not null && IsVideoAddress(address.AbsolutePath) && width > 0 && height > 0 &&
+            !Media.VideoPlaybackSize.NeedsReduction(width, height) ? new VideoPreview(address, width, height) : null;
+    }
+
+    private static bool IsVideoAddress(string address) =>
+        Path.GetExtension(address.Split('?')[0]).ToLowerInvariant() is ".mp4" or ".webm" or ".m4v" or ".mov";
+
+    private static void AddVideoPreviewFields(JsonElement post, Dictionary<string, string> row)
+    {
+        long bestArea = 0;
+        void Consider(JsonElement variant)
+        {
+            int width = ParseCount(JsonString(variant, "width")) ?? 0;
+            int height = ParseCount(JsonString(variant, "height")) ?? 0;
+            if (width <= 0 || height <= 0 || Media.VideoPlaybackSize.NeedsReduction(width, height)) return;
+            var address = JsonString(variant, "url");
+            if (variant.TryGetProperty("urls", out var urls) && urls.ValueKind == JsonValueKind.Array)
+                address = urls.EnumerateArray().Where(url => url.ValueKind == JsonValueKind.String)
+                    .Select(url => url.GetString()).FirstOrDefault(url => url is not null && IsVideoAddress(url));
+            if (address is null || !IsVideoAddress(address) || (long)width * height <= bestArea) return;
+            bestArea = (long)width * height;
+            row["video_preview_url"] = address;
+            row["video_preview_width"] = width.ToString(CultureInfo.InvariantCulture);
+            row["video_preview_height"] = height.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (post.TryGetProperty("sample", out var sample) && sample.ValueKind == JsonValueKind.Object)
+        {
+            Consider(sample);
+            if (sample.TryGetProperty("alternates", out var alternatives) && alternatives.ValueKind == JsonValueKind.Object)
+                foreach (var alternative in alternatives.EnumerateObject())
+                    if (alternative.Value.ValueKind == JsonValueKind.Object) Consider(alternative.Value);
+        }
+        if (post.TryGetProperty("media_asset", out var asset) && asset.ValueKind == JsonValueKind.Object &&
+            asset.TryGetProperty("variants", out var variants) && variants.ValueKind == JsonValueKind.Array)
+            foreach (var variant in variants.EnumerateArray())
+                if (variant.ValueKind == JsonValueKind.Object) Consider(variant);
     }
 
     private static string? JsonString(JsonElement element, string name) =>

@@ -173,7 +173,7 @@ public partial class MainView
             PreviewVideoSurface.Content = session.Surface;
             RefreshPreviewVideoSurface();
             UpdatePreviewAudioControls();
-            await session.StartAsync(uri, _videoMuted ? 0 : model.VideoVolume);
+            await session.StartAsync(model.SelectedMedia!, _videoMuted ? 0 : model.VideoVolume);
         }
         catch (Exception error)
         {
@@ -309,7 +309,8 @@ public partial class MainView
         }
         PreviewVideoTime.Text = $"{FormatVideoTime(state.Position)} / {FormatVideoTime(state.Duration)}";
         PreviewVideoStatus.IsVisible = loading || failed;
-        PreviewVideoStatusText.Text = loading ? VideoText("Player_VideoLoading") : failed ? VideoText("Player_VideoRetry") : "";
+        PreviewVideoStatusText.Text = loading ? VideoText(state.StatusKey ?? "Player_VideoLoading")
+            : failed ? VideoText("Player_VideoRetry") : "";
         PreviewVideoProgress.IsVisible = loading;
         PreviewVideoProgress.IsIndeterminate = loading && !state.BufferProgress.HasValue;
         PreviewVideoProgress.Value = state.BufferProgress is { } percent ? Math.Clamp(percent, 0, 1) * 100 : 0;

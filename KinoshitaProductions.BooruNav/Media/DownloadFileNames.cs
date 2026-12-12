@@ -46,6 +46,25 @@ public static class DownloadFileNames
         return prefix + "-" + id + suffix + extension;
     }
 
+    private const string HitomiAlbumPrefix = "hitomi.la-";
+
+    /// <summary>Folder for a gallery album (Hitomi.la), or null when the files go straight into the download folder.</summary>
+    public static string? AlbumFolder(NozomiPost post)
+    {
+        if (post.SiteId != BooruSite.Hitomi.Id) return null;
+        var name = HitomiAlbumPrefix + post.Id.ToString(CultureInfo.InvariantCulture);
+        var title = string.Concat((post.Title ?? "").Select(character =>
+            char.IsControl(character) || Path.GetInvalidFileNameChars().Contains(character) ||
+            character is '<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*' ? ' ' : character));
+        title = string.Join(' ', title.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (title.Length > 80) title = title[..80].TrimEnd();
+        // Windows and Android document providers reject names ending in a dot or space.
+        title = title.TrimEnd('.', ' ');
+        return title.Length == 0 ? name : name + " " + title;
+    }
+
+    internal static bool IsAlbumFolder(string name) => name.StartsWith(HitomiAlbumPrefix, StringComparison.OrdinalIgnoreCase);
+
     internal static IEnumerable<string> Candidates(NozomiPost post, NozomiMedia media, int? mediaNumber)
     {
         var canonical = Canonical(post, media, mediaNumber);
@@ -128,6 +147,14 @@ public sealed class DownloadFolderFiles
                 token.ThrowIfCancellationRequested();
                 files.Add(Path.GetFileName(path));
             }
+            // Album files live one level down; their canonical names stay unique per post and page.
+            foreach (var album in Directory.EnumerateDirectories(localPath))
+                if (DownloadFileNames.IsAlbumFolder(Path.GetFileName(album)))
+                    foreach (var path in Directory.EnumerateFiles(album))
+                    {
+                        token.ThrowIfCancellationRequested();
+                        files.Add(Path.GetFileName(path));
+                    }
             return files;
         }, token);
 
@@ -136,11 +163,22 @@ public sealed class DownloadFolderFiles
     {
         if (localPath is not null) return await ReadLocalAsync(localPath, token).ConfigureAwait(false);
         var files = new DownloadFolderFiles();
+        await AddItemsAsync(folder, files, albums: true, token).ConfigureAwait(false);
+        return files;
+    }
+
+    private static async Task AddItemsAsync(IStorageFolder folder, DownloadFolderFiles files, bool albums,
+        CancellationToken token)
+    {
         await foreach (var item in folder.GetItemsAsync().WithCancellation(token).ConfigureAwait(false))
         {
-            try { if (item is IStorageFile) files.Add(item.Name); }
+            try
+            {
+                if (item is IStorageFile) files.Add(item.Name);
+                else if (albums && item is IStorageFolder album && DownloadFileNames.IsAlbumFolder(item.Name))
+                    await AddItemsAsync(album, files, albums: false, token).ConfigureAwait(false);
+            }
             finally { DownloadFileNames.Release(item); }
         }
-        return files;
     }
 }

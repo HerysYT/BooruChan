@@ -26,6 +26,7 @@ public partial class MainView : UserControl
     private int _tabChange;
     private MainViewModel? _paginationModel;
     private bool _pageCheckQueued;
+    private bool _checkPreviousPage;
     private Vector _previewSwipe;
     private TopLevel? _touchTopLevel;
     private Button? _previewReturnFocus;
@@ -252,6 +253,21 @@ public partial class MainView : UserControl
             await model.LoadNextAsync();
     }
 
+    private async void OnPreviousPageClick(object? sender, RoutedEventArgs e)
+    {
+        if (Gallery is { } model)
+        {
+            CaptureGalleryPosition(model);
+            await model.LoadPreviousAsync();
+        }
+    }
+
+    private void UpdatePreviousPageAction()
+    {
+        PreviousPageButton.IsVisible = Gallery is { CanLoadPrevious: true } model &&
+            (model.ShowPreviousPageAction || GalleryScroll.Offset.Y <= 1);
+    }
+
     private void OnGalleryScroll(object? sender, ScrollChangedEventArgs e)
     {
         if (!ReferenceEquals(e.Source, GalleryScroll) || Gallery is not { } model)
@@ -259,8 +275,9 @@ public partial class MainView : UserControl
 
         ScheduleThumbnailPrefetch(model, e.OffsetDelta.Y);
         CaptureGalleryPosition(model);
-        if (e.OffsetDelta.Y > 0 || e.ExtentDelta.Y > 0 || e.ViewportDelta.Y > 0)
-            QueuePageCheck();
+        UpdatePreviousPageAction();
+        if (e.OffsetDelta.Y != 0 || e.ExtentDelta.Y > 0 || e.ViewportDelta.Y > 0)
+            QueuePageCheck(checkPrevious: e.OffsetDelta.Y < 0);
     }
 
     private void ObservePagination(MainViewModel? model)
@@ -278,6 +295,8 @@ public partial class MainView : UserControl
 
     private void OnPaginationStateChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(MainViewModel.CanLoadPrevious) or nameof(MainViewModel.ShowPreviousPageAction))
+            UpdatePreviousPageAction();
         if (e.PropertyName == nameof(MainViewModel.GalleryResumeVersion) && sender is MainViewModel restoring)
             QueueGalleryPositionRestore(restoring);
         if (e.PropertyName is nameof(MainViewModel.SelectedTagItems) or nameof(MainViewModel.ActiveBlockedTagCount) &&
@@ -304,20 +323,31 @@ public partial class MainView : UserControl
                 version != model.GalleryResumeVersion || tabChange != _tabChange) return;
             model.ApplyPendingGalleryPosition((index, fraction) =>
                 GalleryScroll.Offset = new Vector(0, (index / model.Columns + fraction) * RowHeight));
+            UpdatePreviousPageAction();
         }, DispatcherPriority.Loaded);
     }
 
-    private void QueuePageCheck()
+    private void QueuePageCheck(bool checkPrevious = false)
     {
+        _checkPreviousPage |= checkPrevious;
         if (_pageCheckQueued)
             return;
         _pageCheckQueued = true;
         Dispatcher.UIThread.Post(async () =>
         {
             _pageCheckQueued = false;
-            if (_paginationModel is { LoadFailed: false, IsLoading: false, IsRestoringGallery: false, PageScanPaused: false, CanShowMore: true } model &&
-                GalleryScroll.Viewport.Height > 0 &&
-                GalleryScroll.Offset.Y + GalleryScroll.Viewport.Height >= GalleryScroll.Extent.Height - RowHeight * 2)
+            var previous = _checkPreviousPage;
+            _checkPreviousPage = false;
+            UpdatePreviousPageAction();
+            if (_paginationModel is not { IsLoading: false, IsRestoringGallery: false } model ||
+                GalleryScroll.Viewport.Height <= 0) return;
+            if (previous && model.CanLoadPrevious && GalleryScroll.Offset.Y <= RowHeight * 2)
+            {
+                CaptureGalleryPosition(model);
+                await model.LoadPreviousAsync();
+            }
+            else if (!model.LoadFailed && !model.PageScanPaused && model.CanShowMore &&
+                     GalleryScroll.Offset.Y + GalleryScroll.Viewport.Height >= GalleryScroll.Extent.Height - RowHeight * 2)
                 await model.LoadNextAsync();
         }, DispatcherPriority.Loaded);
     }
